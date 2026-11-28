@@ -168,12 +168,13 @@ export function DigitalTwinTab({ patientId, session }) {
   }
 
   const tier = stateData?.deviation_tier || 'normal';
+  const normalizedTier = (tier === 'critical_disruption' || tier === 'severe_deviation') ? 'critical_deviation' : tier;
   const tierConfig = {
     normal: { label: 'Optimal Recovery Progression', badge: 'badge-green', color: 'var(--success)', desc: 'Telemetry strictly aligns with expected post-discharge recovery corridor.' },
     mild_deviation: { label: 'Mild Healing Adjustment', badge: 'badge-amber', color: 'var(--warn)', desc: 'Minor variance in symptom progression or unlogged telemetry; care oversight recommended.' },
     moderate_deviation: { label: 'Moderate Trajectory Deviation', badge: 'badge-amber', color: '#f97316', desc: 'Sustained divergence from clinical milestones; clinician review recommended.' },
-    critical_disruption: { label: 'Critical Disruption Flag', badge: 'badge-red', color: 'var(--danger)', desc: 'Severe divergence detected across acute vitals and symptom trajectories.' }
-  }[tier] || { label: 'Active Monitoring', badge: 'badge-teal', color: 'var(--p)', desc: 'Standard recovery tracking' };
+    critical_deviation: { label: 'Critical Deviation Flag', badge: 'badge-red', color: 'var(--danger)', desc: 'Severe divergence detected across acute vitals and symptom trajectories.' }
+  }[normalizedTier] || { label: 'Active Monitoring', badge: 'badge-teal', color: 'var(--p)', desc: 'Standard recovery tracking' };
 
   const components = stateData?.component_scores || {};
   const corridor = trajectoryData?.corridor_milestones || [];
@@ -315,7 +316,7 @@ export function DigitalTwinTab({ patientId, session }) {
               <span style={{ fontSize: 12, color: 'var(--text-dim)' }}>/ 100</span>
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
-              R_t = 100 × (1 − D_t)
+              R_t = max(0, 100 − D_t)
             </div>
           </div>
 
@@ -470,10 +471,10 @@ export function DigitalTwinTab({ patientId, session }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
           <div>
             <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>
-              Clinical Recovery Corridor & Deep Learning Forecast
+              Clinical Recovery Corridor & Short-Horizon Projection
             </h3>
             <p style={{ margin: '3px 0 0', fontSize: 12.5, color: 'var(--text-muted)' }}>
-              Green shaded envelope indicates the clinician-approved recovery corridor. The dashed line depicts next 48h projections with 95% confidence intervals.
+              Green shaded envelope indicates the reference recovery corridor. The dashed line depicts next 48h short-horizon projections with 95% confidence intervals.
             </p>
           </div>
           <div style={{ display: 'flex', gap: 16, fontSize: 11.5, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -487,7 +488,7 @@ export function DigitalTwinTab({ patientId, session }) {
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <span style={{ width: 14, height: 2, borderTop: '2px dashed #38bdf8' }} />
-              <span>Deep Learning Forecast (±95% CI)</span>
+              <span>Short-Horizon Projection (±95% CI)</span>
             </div>
           </div>
         </div>

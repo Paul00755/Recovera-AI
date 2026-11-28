@@ -59,12 +59,13 @@ export function DigitalTwinBenchmarkStudio({ session }) {
   }, []);
 
   const patients = data?.patients || [];
-  const tiers = data?.tier_distribution || { normal: 0, mild_deviation: 0, moderate_deviation: 0, critical_disruption: 0 };
+  const tiers = data?.tier_distribution || { normal: 0, mild_deviation: 0, moderate_deviation: 0, critical_deviation: 0 };
 
   const getTierBadge = (tier) => {
     switch (tier) {
+      case 'critical_deviation':
       case 'critical_disruption':
-        return { label: 'Critical Disruption', cls: 'badge-red' };
+        return { label: 'Critical Deviation', cls: 'badge-red' };
       case 'moderate_deviation':
         return { label: 'Moderate Deviation', cls: 'badge-amber' };
       case 'mild_deviation':
@@ -150,7 +151,7 @@ export function DigitalTwinBenchmarkStudio({ session }) {
               <span style={{ fontSize: 12, color: 'var(--text-dim)' }}>caseload avg</span>
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
-              Mathematical recovery score Rt = 100 × (1 - Dt)
+              Mathematical recovery score Rt = max(0, 100 - Dt)
             </div>
           </div>
 
@@ -216,7 +217,7 @@ export function DigitalTwinBenchmarkStudio({ session }) {
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--danger)' }}></span>
-              Critical Disruption: <strong style={{ color: 'var(--text)' }}>{tiers.critical_disruption}</strong>
+              Critical Deviation: <strong style={{ color: 'var(--text)' }}>{tiers.critical_deviation ?? tiers.critical_disruption ?? 0}</strong>
             </span>
           </div>
         </div>

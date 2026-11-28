@@ -443,6 +443,12 @@ def recovery_chat(
     db.add(asst_msg_entry)
     db.commit()
 
+    grounded_src = (
+        "clinical_safety_protocol" if is_emergency
+        else "prescription_safety_boundary" if is_boundary
+        else f"Recovera Clinical Grounding ({model_used})"
+    )
+
     return RecoveryChatResponse(
         session_id=session.id,
         reply=reply_content,
@@ -450,7 +456,7 @@ def recovery_chat(
         is_emergency=is_emergency,
         emergency_escalation=is_emergency,
         prescription_boundary_enforced=is_boundary,
-        grounded_source=f"Recovera Clinical Grounding ({model_used})",
+        grounded_source=grounded_src,
         plan_found=ctx.get("has_plan", True),
         suggested_actions=suggested_actions,
         citations=citations,

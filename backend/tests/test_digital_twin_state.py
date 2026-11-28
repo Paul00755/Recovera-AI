@@ -178,3 +178,80 @@ def test_zero_regression_existing_1_0_features(client, doctor_headers):
     # 3. Staff Chat Directory
     c_res = client.get("/api/staff-chat/directory", headers=doctor_headers)
     assert c_res.status_code == 200
+
+
+def test_digital_twin_alert_evidence_tier_count_and_ocr_fixes(db_session, client, admin_headers):
+    """Verify fixes for f_score, alert deviation_score, critical_deviation cohort count, OCR frequency, and patient deletion."""
+    from app.models.medication import Medication
+    from app.models.checkin import DailyCheckIn
+    from app.core.security import get_password_hash
+    from app.core.constants import Role
+    from app.services.ocr_service import parse_prescription_fields
+
+    # 1. Verify OCR 1-0-0 / 1-1-1 frequency is not overwritten to twice_daily
+    parsed_od = parse_prescription_fields("Tab Pantoprazole 40mg 1 0 0 before food for 5 days")
+    assert any(m["period"] == "1-0-0" and m["frequency"] == "once_daily" for m in parsed_od)
+    parsed_tds = parse_prescription_fields("Tab Paracetamol 650mg 1 1 1 after food for 3 days")
+    assert any(m["period"] == "1-1-1" and m["frequency"] == "thrice_daily" for m in parsed_tds)
+
+    # 2. Verify critical_deviation alert evidence contains f_score, non-zero deviation_score, and cohort tier count
+    uid = uuid.uuid4().hex[:6]
+    u = User(
+        email=f"dt_fix_{uid}@recovera.ai",
+        password_hash=get_password_hash("Pass123!"),
+        name=f"DT Fix {uid}",
+        role=Role.PATIENT.value,
+        active=True,
+    )
+    db_session.add(u)
+    db_session.flush()
+    p = Patient(
+        user_id=u.id,
+        patient_code=f"DTFIX-{uid}",
+        phone=f"+9199{uid[:6].ljust(8, '0')}",
+        active_condition="Post-Op",
+        active=True,
+    )
+    db_session.add(p)
+    db_session.flush()
+
+    doc = db_session.query(User).filter(User.role == Role.DOCTOR.value).first()
+    med = Medication(
+        patient_id=p.id,
+        name="Amoxicillin",
+        dose="500mg",
+        start_date=dt.date.today() - dt.timedelta(days=5),
+        end_date=dt.date.today() + dt.timedelta(days=5),
+        created_by=doc.id if doc else u.id,
+    )
+    db_session.add(med)
+    for i, val in enumerate([8, 9, 10, 10, 10]):
+        db_session.add(DailyCheckIn(
+            patient_id=p.id,
+            checkin_date=dt.date.today() - dt.timedelta(days=4 - i),
+            pain_level=val,
+            sleep_hours=5,
+            activity_level="rest",
+            fever=True,
+            cough=True,
+        ))
+    db_session.commit()
+
+    twin = compute_digital_twin_state(db_session, p.id, event_source="unit_test")
+    assert twin.deviation_tier == "critical_deviation"
+
+    alerts_res = client.get(f"/api/digital-twin/patients/{p.id}/alerts", headers=admin_headers)
+    assert alerts_res.status_code == 200
+    alerts_list = alerts_res.json()
+    assert len(alerts_list) >= 1
+    assert alerts_list[0]["deviation_score"] > 0.0
+    assert alerts_list[0]["rule_or_model_version"] == "D_t-rule-v2.0"
+    assert "f_score" in alerts_list[0]["trigger_evidence"]
+
+    cohort_res = client.get("/api/digital-twin/hospital-cohort-summary", headers=admin_headers)
+    assert cohort_res.status_code == 200
+    assert cohort_res.json()["tier_distribution"]["critical_deviation"] >= 1
+
+    # 3. Verify DELETE /api/patients/{pid} works cleanly without ImportError
+    del_res = client.delete(f"/api/patients/{p.id}", headers=admin_headers)
+    assert del_res.status_code == 200, del_res.text

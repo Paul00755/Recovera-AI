@@ -70,11 +70,11 @@ class ClinicianReviewIn(BaseModel):
 
 
 class SaveSessionIn(BaseModel):
-    review_status: Optional[str] = "approved"
+    review_status: Optional[str] = None
     clinician_notes: Optional[str] = None
-    clinician_agreed_with_ai: Optional[bool] = True
+    clinician_agreed_with_ai: Optional[bool] = None
     doctor_confirmed_findings: Optional[str] = None
-    is_patient_visible: Optional[bool] = True
+    is_patient_visible: Optional[bool] = False
 
 
 class DiscardSessionIn(BaseModel):
@@ -604,10 +604,10 @@ def save_image_analysis_session(
     session.saved_at = dt.datetime.utcnow()
     session.saved_by = current_user.id
 
-    # Unified Sign-off: Apply clinician review details directly
+    # Sign-off: apply explicit review only when provided by Doctor/Admin; otherwise preserve pending_review
     req = body or SaveSessionIn()
-    if current_user.role in (Role.DOCTOR.value, Role.ADMIN.value):
-        analysis.review_status = req.review_status or "approved"
+    if current_user.role in (Role.DOCTOR.value, Role.ADMIN.value) and req.review_status:
+        analysis.review_status = req.review_status
         analysis.reviewed_by = current_user.id
         analysis.reviewed_at = dt.datetime.utcnow()
         analysis.clinician_notes = req.clinician_notes
@@ -615,8 +615,10 @@ def save_image_analysis_session(
         analysis.doctor_confirmed_findings = req.doctor_confirmed_findings
         analysis.is_patient_visible = bool(req.is_patient_visible)
     else:
-        # Nurse saving session leaves it for doctor review
+        # Unreviewed save or Nurse saving session leaves it pending doctor review
         analysis.review_status = "pending_review"
+        if req.clinician_notes is not None:
+            analysis.clinician_notes = req.clinician_notes
         analysis.is_patient_visible = False
 
     # Trigger Google Gemini API Multimodal Reassessment

@@ -11,6 +11,11 @@ from pathlib import Path
 backend_dir = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(backend_dir))
 
+# Ignore offline mobile SMS gateway during test execution
+os.environ["ONEPLUS_GATEWAY_ENABLED"] = "false"
+from app.core.config import settings
+settings.ONEPLUS_GATEWAY_ENABLED = False
+
 from fastapi.testclient import TestClient
 from app.main import app
 from app.core.database import SessionLocal, engine, Base

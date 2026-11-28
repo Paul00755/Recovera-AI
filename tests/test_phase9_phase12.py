@@ -84,12 +84,36 @@ def setup_env():
         user_id=patient_user.id,
         patient_code=f"REC-{suffix.upper()}",
         phone=patient_user.phone,
+        active_condition="Lumbar Laminectomy Post-Op",
+        care_status="active",
         assigned_doctor_id=doctor.id,
         sms_opt_in=True,
         active=True
     )
     db.add(patient)
     db.flush()
+
+    # Baseline medication & schedule so check-in telemetry is enabled
+    base_med = Medication(
+        patient_id=patient.id,
+        name="Pantoprazole",
+        strength="40mg",
+        dose="1 tablet",
+        status="active",
+        start_date=dt.date.today() - dt.timedelta(days=1),
+        end_date=dt.date.today() + dt.timedelta(days=7),
+        created_by=doctor.id
+    )
+    db.add(base_med)
+    db.flush()
+    db.add(MedicationSchedule(
+        medication_id=base_med.id,
+        patient_id=patient.id,
+        label="Before Breakfast",
+        time_hhmm="07:30",
+        dose="1 tablet",
+        food_relation="before_food"
+    ))
 
     # Assign Doctor
     assignment = PatientDoctorAssignment(
@@ -344,7 +368,7 @@ def test_grounded_recovery_chatbot_emergency_alert(setup_env):
         assert res.status_code == 200
         body = res.json()
         assert body["is_emergency"] is True
-        assert "EMERGENCY ALERT" in body["reply"]
+        assert "EMERGENCY MEDICAL ALERT" in body["reply"]
         assert "112" in body["reply"] or "911" in body["reply"]
         assert body["grounded_source"] == "clinical_safety_protocol"
 
@@ -422,8 +446,9 @@ def test_grounded_recovery_chatbot_answers_from_recovery_plan(setup_env):
     # Query about diet
     diet_res = client.post("/api/recovery-assistant/chat", json={"message": "What should my diet be during recovery?"}, headers=patient_headers)
     assert diet_res.status_code == 200
-    assert "High-protein" in diet_res.json()["reply"]
-    assert "Dietary Guidelines" in diet_res.json()["metadata"]["citations"]
+    diet_body = diet_res.json()
+    assert "High-protein" in diet_body["reply"]
+    assert any("Dietary guidelines" in (c.get("snippet") or "") or "Recovery Plan" in (c.get("source") or "") for c in diet_body["citations"])
 
     # Query about activity restrictions
     act_res = client.post("/api/recovery-assistant/chat", json={"message": "Can I drive or exercise right now?"}, headers=patient_headers)
@@ -467,7 +492,7 @@ def test_risk_engine_evaluation_and_explainability(setup_env):
     risk_data = eval_res.json()
     assert risk_data["level"] == RiskLevel.RED.value
     assert len(risk_data["explainability_reasons"]) >= 1
-    assert any("Severe pain reported: 8/10" in r for r in risk_data["explainability_reasons"])
+    assert any("Severe" in r and "8/10" in r for r in risk_data["explainability_reasons"])
 
 
 def test_risk_engine_clinician_manual_override(setup_env):

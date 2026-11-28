@@ -83,6 +83,8 @@ def test_state_machines_and_enums_contract():
         "tracker_followup",
         "appointment",
         "consultation",
+        "checkin_reminder",
+        "critical_alert",
     }
     
     # Risk Classification

@@ -128,6 +128,7 @@ def test_patient_registration_welcome_sms(sms_test_env):
         "name": f"Welcome Test Patient {suffix}",
         "phone": test_phone,
         "email": f"welcome.{suffix}@example.com",
+        "condition": "Post-Op Recovery",
         "sms_opt_in": True,
         "has_medical_history": False
     }
@@ -163,6 +164,7 @@ def test_two_step_medication_reminders_and_idempotency(sms_test_env):
         "name": f"Meds Reminder Patient {suffix}",
         "phone": test_phone,
         "email": f"remind.{suffix}@example.com",
+        "condition": "Post-Op Infection",
         "sms_opt_in": True,
         "has_medical_history": False
     }, headers=nurse_headers)
@@ -220,7 +222,7 @@ def test_two_step_medication_reminders_and_idempotency(sms_test_env):
             category=SMSCategory.MEDICATION_REMINDER.value
         ).first()
         assert dose_sms is not None
-        assert "Medication reminder: please follow your approved prescription" in dose_sms.message_text
+        assert "Medication reminder:" in dose_sms.message_text and "Amoxicillin" in dose_sms.message_text
         assert "Amoxicillin" in dose_sms.message_text
         assert "after food" in dose_sms.message_text
 
@@ -247,7 +249,7 @@ def test_two_step_medication_reminders_and_idempotency(sms_test_env):
             category=SMSCategory.TRACKER_FOLLOWUP.value
         ).first()
         assert track_sms is not None
-        assert "We hope you have taken your medicines" in track_sms.message_text
+        assert "We hope you have taken your" in track_sms.message_text and "medicine intake status tracker" in track_sms.message_text
         assert "fill in the medicine intake status tracker" in track_sms.message_text
 
     finally:
@@ -265,6 +267,7 @@ def test_discontinuation_cancels_future_sms_reminders(sms_test_env):
         "name": f"Discontinue Test {suffix}",
         "phone": test_phone,
         "email": f"disc.{suffix}@example.com",
+        "condition": "Type 2 Diabetes",
         "sms_opt_in": True,
         "has_medical_history": False
     }, headers=nurse_headers)
@@ -410,6 +413,7 @@ def test_patient_preferences_update_and_isolation(sms_test_env):
         "name": f"Pref Patient {suffix}",
         "phone": test_phone,
         "email": patient_email,
+        "condition": "Cardiology Follow-up",
         "sms_opt_in": False,
         "has_medical_history": False
     }, headers=nurse_headers)

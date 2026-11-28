@@ -95,6 +95,7 @@ def test_patient_registration_with_sms_opt_in(auth_tokens):
         "phone": "+91 98401 23456",
         "email": unique_email,
         "preferred_language": "ta",
+        "condition": "Type 2 Diabetes Follow-Up",
         "sms_opt_in": True,
         "has_medical_history": True,
         "medical_history": {

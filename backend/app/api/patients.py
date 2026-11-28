@@ -609,16 +609,29 @@ def _perform_patient_deletion(patient: Patient, db: Session, actor_id: str) -> d
     db.execute(delete(OCRExtraction).where(OCRExtraction.document_id.in_(doc_sub)))
     db.execute(delete(ClinicalDocument).where(ClinicalDocument.patient_id == pid))
 
-    # 6. Recovery alerts & plans & digital twin telemetry
+    # 6. Image analysis records (respect cascade/FK ordering)
+    from app.models.image_analysis import (
+        AnalysisExport, GeminiReassessment, FractureAnalysis, WoundObservation,
+        ImageAnalysis, ImageAnalysisSession, MedicalImage
+    )
+    db.execute(delete(AnalysisExport).where(AnalysisExport.patient_id == pid))
+    db.execute(delete(GeminiReassessment).where(GeminiReassessment.patient_id == pid))
+    db.execute(delete(FractureAnalysis).where(FractureAnalysis.patient_id == pid))
+    db.execute(delete(WoundObservation).where(WoundObservation.patient_id == pid))
+    db.execute(delete(ImageAnalysis).where(ImageAnalysis.patient_id == pid))
+    db.execute(delete(ImageAnalysisSession).where(ImageAnalysisSession.patient_id == pid))
+    db.execute(delete(MedicalImage).where(MedicalImage.patient_id == pid))
+
+    # 7. Recovery alerts & plans & digital twin telemetry
     from app.models.digital_twin import (
-        DigitalTwinTrajectory, DigitalTwinEvent, DigitalTwinDailyPoint,
-        DigitalTwinModelMetric, DigitalTwinDeviationAlert
+        DigitalTwinState, DigitalTwinStateHistory, RecoveryTrajectoryMilestone,
+        DigitalTwinPrediction, DigitalTwinDeviationAlert
     )
     db.execute(delete(DigitalTwinDeviationAlert).where(DigitalTwinDeviationAlert.patient_id == pid))
-    db.execute(delete(DigitalTwinDailyPoint).where(DigitalTwinDailyPoint.patient_id == pid))
-    db.execute(delete(DigitalTwinModelMetric).where(DigitalTwinModelMetric.patient_id == pid))
-    db.execute(delete(DigitalTwinEvent).where(DigitalTwinEvent.patient_id == pid))
-    db.execute(delete(DigitalTwinTrajectory).where(DigitalTwinTrajectory.patient_id == pid))
+    db.execute(delete(DigitalTwinPrediction).where(DigitalTwinPrediction.patient_id == pid))
+    db.execute(delete(DigitalTwinStateHistory).where(DigitalTwinStateHistory.patient_id == pid))
+    db.execute(delete(RecoveryTrajectoryMilestone).where(RecoveryTrajectoryMilestone.patient_id == pid))
+    db.execute(delete(DigitalTwinState).where(DigitalTwinState.patient_id == pid))
     db.execute(delete(RecoveryPlan).where(RecoveryPlan.patient_id == pid))
 
     # 7. Consultations & appointments

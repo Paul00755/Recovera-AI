@@ -312,14 +312,25 @@ def review_and_edit_document(
         doc.assigned_doctor_id = req.assigned_doctor_id
 
     old_status = doc.status
+    content_changed = (req.extracted_text is not None and req.extracted_text != doc.extracted_text) or (
+        req.structured_data is not None and req.structured_data != doc.structured_data
+    )
     if req.extracted_text is not None:
         doc.extracted_text = req.extracted_text
     if req.structured_data is not None:
         doc.structured_data = req.structured_data
     if req.status:
+        if current_user.role == Role.NURSE.value and req.status in (DocStatus.APPROVED.value, DocStatus.REJECTED.value):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only an assigned Doctor or Admin may approve or reject clinical documents."
+            )
         doc.status = req.status
     else:
         doc.status = DocStatus.UNDER_REVIEW.value
+
+    if content_changed and (old_status == DocStatus.APPROVED.value or doc.status == DocStatus.APPROVED.value):
+        invalidate_plan_on_source_change(doc.patient_id, db)
 
     doc.reviewed_by = current_user.id
     doc.updated_at = dt.datetime.utcnow()

@@ -186,7 +186,7 @@ export function ExperimentalTrackingDashboard({ session, navigate }) {
                 const isSelected = selectedPatient?.patient_id === p.patient_id;
                 const riskLvl = (p.risk_classification || 'GREEN').toLowerCase();
                 const riskBadge = riskLvl === 'red' ? 'badge-red' : (riskLvl === 'yellow' ? 'badge-amber' : 'badge-teal');
-                const dtBadge = p.digital_twin_deviation_tier === 'severe_deviation' ? 'badge-red' : (p.digital_twin_deviation_tier === 'mild_deviation' ? 'badge-amber' : 'badge-teal');
+                const dtBadge = (p.digital_twin_deviation_tier === 'severe_deviation' || p.digital_twin_deviation_tier === 'critical_deviation') ? 'badge-red' : (p.digital_twin_deviation_tier === 'mild_deviation' ? 'badge-amber' : 'badge-teal');
 
                 // Extract RF and XGBoost predictions
                 const rfPred = p.ml_model_predictions?.find(m => m.model_id === 'random_forest');

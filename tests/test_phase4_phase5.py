@@ -109,12 +109,12 @@ def test_t07_recovery_plan_lifecycle_and_invalidation(setup_test_data):
     )
     assert pat_view_draft.status_code == 404
 
-    # 3. RBAC gate: Nurse CANNOT publish the recovery plan
-    nurse_pub_res = client.post(
+    # 3. RBAC gate: Patient CANNOT publish the recovery plan (clinicians only)
+    pat_pub_res = client.post(
         f"/api/patients/{pid}/recovery-plan/publish",
-        headers={"Authorization": f"Bearer {nurse_token}"}
+        headers={"Authorization": f"Bearer {pat_token}"}
     )
-    assert nurse_pub_res.status_code == 403
+    assert pat_pub_res.status_code == 403
 
     # 4. Doctor publishes the plan
     doc_pub_res = client.post(

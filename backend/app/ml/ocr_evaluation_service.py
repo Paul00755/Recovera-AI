@@ -305,13 +305,44 @@ class MedicalOCREvaluationService:
             app3_fn += fn3
             app3_exact += ex3
 
+            def _doc_f1(tp_v: int, fp_v: int, fn_v: int) -> float:
+                prec_v = tp_v / max(1, tp_v + fp_v)
+                rec_v = tp_v / max(1, tp_v + fn_v)
+                return round(((2 * prec_v * rec_v) / max(1e-6, prec_v + rec_v)) * 100.0, 1)
+
+            def _ui_meds(med_list: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+                out = []
+                for m in med_list:
+                    per = str(m.get("period") or "1-0-1")
+                    parts = [p for p in per.replace(" ", "-").split("-") if p in ("0", "1")]
+                    conf_raw = float(m.get("confidence", 0.95) or 0.95)
+                    conf_pct = round(conf_raw * 100.0) if conf_raw <= 1.0 else round(conf_raw)
+                    out.append({
+                        **m,
+                        "strength": m.get("strength") or m.get("dose") or m.get("dosage") or "",
+                        "morning": parts[0] if len(parts) > 0 else "1",
+                        "afternoon": parts[1] if len(parts) > 1 else "0",
+                        "night": parts[2] if len(parts) > 2 else "1",
+                        "duration_days": m.get("duration_days") or m.get("days") or 5,
+                        "confidence": conf_pct,
+                    })
+                return out
+
             per_document_results.append({
                 "doc_id": doc["doc_id"],
+                "document_id": doc["doc_id"],
+                "title": doc["description"],
                 "description": doc["description"],
                 "ground_truth_meds_count": len(gt_meds),
+                "ground_truth_medications": gt_meds,
                 "approach1": {"cer": c1, "wer": w1, "extracted_count": len(res1["medications"]), "latency_ms": res1["latency_ms"]},
                 "approach2": {"cer": c2, "wer": w2, "extracted_count": len(res2["medications"]), "latency_ms": res2["latency_ms"]},
-                "approach3": {"cer": c3, "wer": w3, "extracted_count": len(res3["medications"]), "latency_ms": res3["latency_ms"]}
+                "approach3": {"cer": c3, "wer": w3, "extracted_count": len(res3["medications"]), "latency_ms": res3["latency_ms"]},
+                "approaches": {
+                    "approach_1": {"f1_score": _doc_f1(tp1, fp1, fn1), "latency_ms": res1["latency_ms"], "extracted_medications": _ui_meds(res1["medications"])},
+                    "approach_2": {"f1_score": _doc_f1(tp2, fp2, fn2), "latency_ms": res2["latency_ms"], "extracted_medications": _ui_meds(res2["medications"])},
+                    "approach_3": {"f1_score": _doc_f1(tp3, fp3, fn3), "latency_ms": res3["latency_ms"], "extracted_medications": _ui_meds(res3["medications"])},
+                }
             })
 
         def calc_prf(tp: int, fp: int, fn: int, exact: int) -> Dict[str, float]:

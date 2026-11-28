@@ -484,7 +484,10 @@ def get_patient_deviation_alerts(
 
         dev_score = 0.0
         if a.trigger_evidence_json and isinstance(a.trigger_evidence_json, dict):
-            dev_score = float(a.trigger_evidence_json.get("composite_deviation", a.trigger_evidence_json.get("deviation_score", 0.0)))
+            dev_score = float(a.trigger_evidence_json.get(
+                "composite_deviation",
+                a.trigger_evidence_json.get("d_composite", a.trigger_evidence_json.get("deviation_score", 0.0))
+            ))
 
         result.append({
             "id": str(a.id),
@@ -493,6 +496,7 @@ def get_patient_deviation_alerts(
             "trigger_reason": a.trigger_reason,
             "trigger_evidence": a.trigger_evidence_json or {},
             "deviation_score": round(dev_score, 1),
+            "rule_or_model_version": a.rule_or_model_version,
             "status": a.status,
             "reviewed_by": reviewer_name,
             "clinician_notes": a.clinician_notes,
@@ -547,8 +551,8 @@ def get_benchmark_metrics(
     """
     json_path = os.path.join(os.path.dirname(__file__), "..", "ml", "benchmark_results.json")
     if not os.path.exists(json_path):
-        from app.ml.benchmark_service import run_benchmark_suite
-        run_benchmark_suite()
+        from app.ml.benchmark_service import run_comprehensive_benchmark
+        run_comprehensive_benchmark(num_patients=200)
     
     with open(json_path, "r", encoding="utf-8") as f:
         data = json.load(f)
@@ -577,7 +581,7 @@ def get_hospital_digital_twin_cohort_summary(
     total_score = 0.0
     adherence_sum = 0.0
     adherence_count = 0
-    tier_counts = {"normal": 0, "mild_deviation": 0, "moderate_deviation": 0, "critical_disruption": 0}
+    tier_counts = {"normal": 0, "mild_deviation": 0, "moderate_deviation": 0, "critical_deviation": 0}
 
     today_d = dt.date.today()
 

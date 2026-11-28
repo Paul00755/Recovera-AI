@@ -215,26 +215,27 @@ def compute_digital_twin_state(
             continue
 
         c = checkin_map.get(m.target_date)
-        if c and c.pain_level is not None:
-            # Check if pain exceeds expected max
-            if c.pain_level > m.expected_pain_max:
-                excess = c.pain_level - m.expected_pain_max
-                symptom_divergences.append(min(100.0, excess * 25.0))
-            else:
-                symptom_divergences.append(0.0)
-
+        if c:
             if c.fever:
                 acute_symptom_flags.append(f"Fever reported on Day {m.day_number} ({c.checkin_date})")
             if c.cough:
                 acute_symptom_flags.append(f"Respiratory cough reported on Day {m.day_number} ({c.checkin_date})")
 
-            # Check consecutive rising pain (trend velocity)
-            if prev_pain is not None:
-                if c.pain_level > prev_pain:
-                    consecutive_rising_days += 1
-                elif c.pain_level < prev_pain:
-                    consecutive_rising_days = max(0, consecutive_rising_days - 1)
-            prev_pain = c.pain_level
+            if c.pain_level is not None:
+                # Check if pain exceeds expected max
+                if c.pain_level > m.expected_pain_max:
+                    excess = c.pain_level - m.expected_pain_max
+                    symptom_divergences.append(min(100.0, excess * 25.0))
+                else:
+                    symptom_divergences.append(0.0)
+
+                # Check consecutive rising pain (trend velocity)
+                if prev_pain is not None:
+                    if c.pain_level > prev_pain:
+                        consecutive_rising_days += 1
+                    elif c.pain_level < prev_pain:
+                        consecutive_rising_days = max(0, consecutive_rising_days - 1)
+                prev_pain = c.pain_level
 
     s_score = round((sum(symptom_divergences) / len(symptom_divergences)), 1) if symptom_divergences else 0.0
 
@@ -440,6 +441,7 @@ def compute_digital_twin_state(
             "tier": tier,
             "s_score": round(s_score, 1),
             "a_score": round(a_score, 1),
+            "f_score": round(f_score, 1),
             "t_score": round(t_score, 1),
             "q_score": round(q_score, 1),
             "recovery_score": overall_recovery_score,
@@ -466,6 +468,8 @@ def compute_digital_twin_state(
                 triggers.append(f"Sub-optimal medication adherence: {round(adherence_pct)}% (A_t = {round(a_score)}%)")
             if acute_symptom_flags:
                 triggers.extend(acute_symptom_flags)
+            if missed_appts > 0:
+                triggers.append(f"{missed_appts} missed follow-up appointment(s) recorded (F_t = {round(f_score)}%)")
             if not triggers:
                 triggers.append(f"Composite recovery deviation elevated (D_t = {d_composite})")
 
@@ -475,15 +479,18 @@ def compute_digital_twin_state(
                 severity="severe" if tier == "critical_deviation" else "moderate",
                 trigger_reason=" • ".join(triggers),
                 trigger_evidence_json={
+                    "composite_deviation": d_composite,
                     "d_composite": d_composite,
                     "tier": tier,
                     "s_score": round(s_score, 1),
                     "a_score": round(a_score, 1),
+                    "f_score": round(f_score, 1),
                     "t_score": round(t_score, 1),
                     "q_score": round(q_score, 1),
                     "consecutive_rising_days": consecutive_rising_days,
                     "recent_checkin_count": len(checkins),
                     "adherence_pct": round(adherence_pct, 1),
+                    "missed_appointments": missed_appts,
                 },
                 rule_or_model_version="D_t-rule-v2.0",
                 status="pending",

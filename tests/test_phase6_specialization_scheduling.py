@@ -163,11 +163,12 @@ def test_doctor_registration_requires_specialization():
     assert resp.status_code == 422, f"Expected 422 for missing specialization, got {resp.status_code}"
 
     # Register doctor with valid specialization and phone -> 201
+    unique_phone = f"+9198{int(dt.datetime.now().timestamp() * 1000) % 100000000:08d}"
     resp_valid = client.post("/api/auth/register-staff", json={
         "email": f"doc.spec.{dt.datetime.now().timestamp()}@hospital.org",
         "password": "ValidPassword123!",
         "name": "Dr. Valid Spec",
-        "phone": "+919876543210",
+        "phone": unique_phone,
         "role": "doctor",
         "staff_code": "RECOVERA-STAFF-2026",
         "specialization": "orthopaedics"
@@ -249,10 +250,14 @@ def test_appointment_booking_and_overlap_prevention(test_setup):
 
     tomorrow_10am = dt.datetime.combine(dt.date.today() + dt.timedelta(days=2), dt.time(10, 0))
 
-    # Clean any prior appointment at this slot
+    # Clean any prior overlapping appointments in that window for doc1
     db = SessionLocal()
     try:
-        db.query(Appointment).filter_by(doctor_id=doc1_id, start_time=tomorrow_10am).delete()
+        db.query(Appointment).filter(
+            Appointment.doctor_id == doc1_id,
+            Appointment.start_time >= tomorrow_10am - dt.timedelta(hours=1),
+            Appointment.start_time <= tomorrow_10am + dt.timedelta(hours=2),
+        ).delete(synchronize_session=False)
         db.commit()
     finally:
         db.close()
@@ -378,6 +383,14 @@ def test_doctor_appointment_decisions_and_nurse_notification(test_setup):
     )
     assert book_resp.status_code == 201
     appt_id = book_resp.json()["id"]
+
+    # Nurse triages and forwards appointment to doctor -> doctor receives appointment notification
+    fwd_resp = client.put(
+        f"/api/appointments/{appt_id}/nurse-forward",
+        headers={"Authorization": f"Bearer {nurse_tok}"},
+        json={"doctor_id": doc1_id, "triage_notes": "Triaged for neurology follow-up"},
+    )
+    assert fwd_resp.status_code == 200
 
     # Doctor should have received an appointment notification
     notifs_doc = client.get("/api/notifications", headers={"Authorization": f"Bearer {doc1_tok}"})

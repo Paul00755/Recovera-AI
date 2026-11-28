@@ -71,6 +71,8 @@ def notif_test_env():
             user_id=pat_user.id,
             patient_code=f"REC-{suffix.upper()}",
             phone=pat_user.phone,
+            active_condition="Cardiac Recovery",
+            care_status="active",
             sms_opt_in=True,
             active=True,
             assigned_doctor_id=doctor.id,
@@ -78,6 +80,28 @@ def notif_test_env():
         )
         db.add(patient)
         db.flush()
+
+        # Baseline active medication & schedule so check-ins and reminders are eligible
+        base_med = Medication(
+            patient_id=patient.id,
+            name="Aspirin",
+            strength="75mg",
+            dose="1 tablet",
+            status="active",
+            start_date=dt.date.today() - dt.timedelta(days=1),
+            end_date=dt.date.today() + dt.timedelta(days=7),
+            created_by=doctor.id
+        )
+        db.add(base_med)
+        db.flush()
+        db.add(MedicationSchedule(
+            medication_id=base_med.id,
+            patient_id=patient.id,
+            label="Morning",
+            time_hhmm="08:00",
+            dose="1 tablet",
+            food_relation="after_food"
+        ))
 
         # Doctor assignment record
         assignment = PatientDoctorAssignment(
@@ -381,12 +405,12 @@ def test_suggestion_4_recovery_plan_and_prescription_updates(notif_test_env):
             category="recovery_plan"
         ).order_by(Notification.created_at.desc()).first()
         assert plan_notif is not None
-        assert "Recovery Plan Published" in plan_notif.title
+        assert ("Recovery Plan Approved" in plan_notif.title or "Recovery Plan Published" in plan_notif.title)
 
         plan_sms = db.query(SMSJob).filter_by(
             patient_id=env["patient"].id,
             category=SMSCategory.REGISTRATION.value
-        ).filter(SMSJob.message_text.like("%published your updated Recovery Plan%")).first()
+        ).filter(SMSJob.message_text.like("%is generated and approved%")).first()
         assert plan_sms is not None
     finally:
         db.close()

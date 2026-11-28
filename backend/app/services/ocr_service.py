@@ -124,7 +124,6 @@ def parse_prescription_fields(cleaned_text: str) -> List[Dict[str, Any]]:
                         frequency = "four_times_daily"
                     else:
                         frequency = "twice_daily"
-                    frequency = "twice_daily"
 
                 # Duration in days
                 days_match = re.search(r"(?i)(?:for|x)?\s*(\d+)\s*(?:days?|d\b)", line)

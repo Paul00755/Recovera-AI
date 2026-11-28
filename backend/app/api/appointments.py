@@ -135,13 +135,13 @@ def _appointment_to_dict(appt: Appointment, db: Session) -> dict:
 
 
 def _check_overlap(db: Session, doctor_id: str, start_time: dt.datetime, end_time: dt.datetime, exclude_id: Optional[str] = None) -> bool:
-    """Returns True if there is a conflicting doctor-accepted appointment for the doctor."""
+    """Returns True if there is an active or pending non-declined appointment overlap for the doctor."""
     query = (
         select(func.count(Appointment.id))
         .where(
             Appointment.doctor_id == doctor_id,
-            Appointment.status.notin_(["cancelled", "missed"]),
-            Appointment.decision_status == "accepted",
+            Appointment.status.notin_(["cancelled", "missed", "expired"]),
+            Appointment.decision_status.notin_(["denied", "nurse_declined", "cancelled"]),
             Appointment.start_time < end_time,
             Appointment.end_time > start_time,
         )
@@ -939,14 +939,13 @@ def get_doctor_slots(
     day_start = dt.datetime.combine(target_date, WORK_START)
     day_end = dt.datetime.combine(target_date, WORK_END)
 
-    # Fetch existing appointments for this doctor on this date that are ACCEPTED by the doctor
-    # Only doctor-accepted appointments block the time slot!
+    # Fetch active or pending non-declined appointments for this doctor on this date
     query = select(Appointment).where(
         Appointment.doctor_id == doctor_id,
         Appointment.start_time >= day_start,
         Appointment.start_time < day_end,
-        Appointment.status.notin_(["cancelled", "missed"]),
-        Appointment.decision_status == "accepted",
+        Appointment.status.notin_(["cancelled", "missed", "expired"]),
+        Appointment.decision_status.notin_(["denied", "nurse_declined", "cancelled"]),
     )
     if exclude_appointment_id:
         query = query.where(Appointment.id != exclude_appointment_id)

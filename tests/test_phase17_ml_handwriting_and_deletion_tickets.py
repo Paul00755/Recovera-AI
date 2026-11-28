@@ -104,6 +104,7 @@ def test_patient_editing_by_doctor_and_nurse():
         "email": f"eileen_{u_suffix}@example.com",
         "gender": "female",
         "preferred_language": "en",
+        "condition": "Post-Op Recovery",
         "sms_opt_in": True,
         "has_medical_history": False
     }, headers={"Authorization": f"Bearer {nurse_token}"})
@@ -170,6 +171,7 @@ def test_patient_deletion_ticket_workflow():
         "name": "Delete Me Patient",
         "phone": f"+1988{uuid.uuid4().hex[:7]}",
         "gender": "male",
+        "condition": "General Observation",
         "sms_opt_in": False
     }, headers={"Authorization": f"Bearer {nurse_token}"})
     pid = p_resp.json()["id"]
@@ -226,6 +228,7 @@ def test_prescription_approval_auto_ingestion():
     p_resp = client.post("/api/patients", json={
         "name": "Prescription Ingestion Patient",
         "phone": f"+1999{uuid.uuid4().hex[:7]}",
+        "condition": "Acute Upper Respiratory Infection",
         "sms_opt_in": True
     }, headers={"Authorization": f"Bearer {nurse_token}"})
     pid = p_resp.json()["id"]

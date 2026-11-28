@@ -788,7 +788,14 @@ def generate_fallback_response(
         }
 
     # 4. Off-Topic Check
-    if not is_healthcare_relevant(q_low):
+    med_name_hit = any(
+        (m.get("name") or "").strip().lower() in q_low
+        or any(len(tok) >= 4 and tok in q_low for tok in (m.get("name") or "").lower().split())
+        for m in ctx.get("active_medications", [])
+        if (m.get("name") or "").strip()
+    )
+
+    if not med_name_hit and not is_healthcare_relevant(q_low):
         if lang == "ta":
             reply = (
                 "நான் ரெக்கவரா AI (Recovera AI) - உங்கள் பிரத்யேக மருத்துவ மற்றும் மீட்பு உதவியாளர். "
@@ -824,7 +831,7 @@ def generate_fallback_response(
         "medication", "medicine", "pill", "tablet", "dose", "timing", "schedule", "take today", "purpose",
         "what are my meds", "why am i taking", "மருந்து", "மாத்திரை", "சாப்பிட", "எடுக்க", "दवा", "दवाई", "गोली", "खुराक"
     ])
-    if is_med_query and ctx.get("user_role") == Role.PATIENT.value:
+    if (is_med_query or med_name_hit) and ctx.get("user_role") == Role.PATIENT.value:
         meds = ctx.get("active_medications", [])
         today_doses = ctx.get("today_occurrences", [])
         if meds:
@@ -1096,6 +1103,9 @@ def generate_fallback_response(
     if is_driving_query:
         citations.append({"source": "Postoperative Mobility Protocol", "snippet": "Driving and vehicle operation guidelines"})
         doc = ctx.get("attending_doctor", "your attending surgeon")
+        acts = ctx.get("activity_restrictions") if ctx.get("has_plan") else None
+        if acts:
+            citations.append({"source": "Approved Recovery Plan", "snippet": "Activity restrictions"})
         if lang == "ta":
             reply = (
                 f"🚗 **வாகனம் ஓட்டுதல் (Driving) குறித்த மருத்துவ வழிகாட்டுதல்:**\n\n"
@@ -1103,6 +1113,8 @@ def generate_fallback_response(
                 f"• **மருத்துவர் அனுமதி அவசியம்:** உங்கள் அறுவை சிகிச்சை காயத்தின் தையல்கள் ஆறி, அவசர பிரேக் அடிக்கும் அளவிற்கு வயிற்று/உடல் தசைகள் வலிமை பெறும் வரை ({doc} அனுமதிக்கும் வரை) வாகனம் ஓட்டுவதைத் தவிர்க்கவும்.\n"
                 f"• **பரிந்துரைக்கப்பட்ட ஓய்வு:** பொதுவாக அறுவை சிகிச்சைக்குப் பின் 1 முதல் 2 வாரங்கள் வரை சுய வாகனம் ஓட்டுவதைத் தவிர்த்து மற்றவர் உதவியுடன் பயணிக்க பரிந்துரைக்கப்படுகிறது."
             )
+            if acts:
+                reply += f"\n• **உங்கள் மீட்புத் திட்டத்தின் செயல்பாட்டு வரம்புகள்:** {acts}"
             sugg_drv = ["மருத்துவரை அணுகவும்", "செயல்பாட்டு கட்டுப்பாடுகள்", "அடுத்த சந்திப்பு"]
         elif lang == "hi":
             reply = (
@@ -1111,6 +1123,8 @@ def generate_fallback_response(
                 f"• **डॉक्टर की अनुमति आवश्यक:** जब तक आपके घाव के टांके पूरी तरह न भर जाएं और इमरजेंसी ब्रेक लगाने में दर्द न हो ({doc} की पुष्टि तक), ड्राइविंग से बचें।\n"
                 f"• **सलाह:** सर्जरी के बाद आमतौर पर 1 से 2 सप्ताह तक किसी अन्य व्यक्ति की सहायता से ही यात्रा करने की सलाह दी जाती है।"
             )
+            if acts:
+                reply += f"\n• **आपकी स्वीकृत रिकवरी योजना के निर्देश:** {acts}"
             sugg_drv = ["डॉक्टर से परामर्श लें", "गतिविधि सीमाएं", "अगली अपॉइंटमेंट"]
         else:
             reply = (
@@ -1119,6 +1133,8 @@ def generate_fallback_response(
                 f"• **Surgeon Clearance Required:** You must wait until your surgical incision has healed and you can perform a sudden emergency brake stop without incision strain or pain, cleared by {doc}.\n"
                 f"• **Typical Timeline:** Most post-surgical patients should arrange transportation assistance for at least 1-2 weeks post-discharge before resuming personal driving."
             )
+            if acts:
+                reply += f"\n• **Approved Activity Restrictions:** {acts}"
             sugg_drv = ["Consult Doctor", "View Activity Guidelines", "Next Appointment"]
         return {
             "reply": reply,
@@ -1652,6 +1668,13 @@ def call_gemini_assistant(
     than 40 seconds or encounters an unrecoverable failure across all active models,
     it falls back to the local offline clinical engine.
     """
+    # Always enforce deterministic clinical safety guardrails before external LLM calls
+    q_low_guard = (user_query or "").lower()
+    if any(re.search(pat, q_low_guard) for pat in EMERGENCY_PATTERNS) or any(
+        re.search(pat, q_low_guard) for pat in PRESCRIPTION_BOUNDARY_PATTERNS
+    ):
+        return generate_fallback_response(user_query, ctx, lang, file_desc)
+
     api_key = get_gemini_api_key()
     if not api_key:
         logger.info("No GEMINI_API_KEY detected in environment or .env. Using Recovera Clinical Core engine.")
