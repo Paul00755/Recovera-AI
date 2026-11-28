@@ -1,8 +1,9 @@
 {
   "current_active_version": "v1.0",
-  "trained_at": "2026-11-15T06:13:01.129100",
-  "total_pipeline_latency_sec": 1.49,
+  "trained_at": "2026-11-28T14:49:35.160407",
+  "total_pipeline_latency_sec": 2.49,
   "dataset_summary": {
+    "data_origin": "synthetic_clinically_calibrated_cohort",
     "total_records": 1506,
     "total_patients": 500,
     "train_records": 1052,
@@ -29,7 +30,7 @@
       "model_name": "Logistic Regression (Regularized Baseline)",
       "architecture_type": "Generalized Linear Model (L2)",
       "version": "v1.0",
-      "training_time_sec": 0.049,
+      "training_time_sec": 0.027,
       "metrics": {
         "accuracy": 90.8,
         "precision": 76.5,
@@ -101,7 +102,7 @@
       "model_name": "Random Forest Classifier",
       "architecture_type": "Ensemble Decision Trees (Bagging)",
       "version": "v1.0",
-      "training_time_sec": 0.377,
+      "training_time_sec": 0.462,
       "metrics": {
         "accuracy": 90.4,
         "precision": 75.8,
@@ -174,7 +175,7 @@
       "model_name": "XGBoost Classifier (Optimized Recall)",
       "architecture_type": "Gradient Boosted Decision Trees",
       "version": "v1.0",
-      "training_time_sec": 0.254,
+      "training_time_sec": 0.507,
       "metrics": {
         "accuracy": 89.1,
         "precision": 69.4,
@@ -243,11 +244,11 @@
       "clinical_weaknesses": "Requires tuning of scale_pos_weight to control false positive trade-off"
     },
     {
-      "model_id": "lstm_trajectory",
-      "model_name": "Longitudinal Trajectory Forecaster (LSTM / Recurrent)",
-      "architecture_type": "Deep Recurrent Sequence Model",
+      "model_id": "rf_trajectory",
+      "model_name": "Random Forest Trajectory Regressor",
+      "architecture_type": "Ensemble Regression Trees (Bagging)",
       "version": "v1.0",
-      "training_time_sec": 1.45,
+      "training_time_sec": 0.257,
       "metrics": {
         "mae": 0.31,
         "rmse": 0.61,
@@ -255,8 +256,8 @@
         "accuracy": 99.7
       },
       "hyperparameters": {
-        "input_dim": 10,
-        "hidden_dim": 24,
+        "n_estimators": 80,
+        "max_depth": 5,
         "horizon_hours": 24
       },
       "artifact_path": "rf_regressor_v1.0.joblib",
@@ -302,8 +303,73 @@
           "weight": 0.0
         }
       ],
-      "clinical_strengths": "Smooth trajectory projection with calibrated 95% confidence intervals",
-      "clinical_weaknesses": "Requires at least 2 temporal check-in points for calibrated velocity"
+      "clinical_strengths": "Interpretable tree-based feature importances on non-linear tabular thresholds",
+      "clinical_weaknesses": "Static snapshot tree regression without recurrent state memory"
+    },
+    {
+      "model_id": "lstm_trajectory",
+      "model_name": "Longitudinal Trajectory Forecaster (Paddle LSTM)",
+      "architecture_type": "Deep Recurrent Sequence Model (LSTM)",
+      "version": "v1.0",
+      "training_time_sec": 0.617,
+      "metrics": {
+        "mae": 3.24,
+        "rmse": 4.25,
+        "r2_score": 0.973,
+        "accuracy": 96.8
+      },
+      "hyperparameters": {
+        "input_dim": 10,
+        "hidden_dim": 24,
+        "num_layers": 1,
+        "epochs": 60,
+        "horizon_hours": 24
+      },
+      "artifact_path": "lstm_trajectory_v1.0.pdparams",
+      "feature_importance": [
+        {
+          "feature": "recent_avg_pain",
+          "weight": 0.2432
+        },
+        {
+          "feature": "adherence_pct",
+          "weight": 0.2308
+        },
+        {
+          "feature": "consecutive_missed_doses",
+          "weight": 0.1867
+        },
+        {
+          "feature": "sleep_hours",
+          "weight": 0.1823
+        },
+        {
+          "feature": "pain_trajectory_slope",
+          "weight": 0.1459
+        },
+        {
+          "feature": "has_fever",
+          "weight": 0.011
+        },
+        {
+          "feature": "post_discharge_day",
+          "weight": 0.0
+        },
+        {
+          "feature": "missed_appointments_count",
+          "weight": 0.0
+        },
+        {
+          "feature": "chronic_comorbidity",
+          "weight": 0.0
+        },
+        {
+          "feature": "restricted_mobility",
+          "weight": 0.0
+        }
+      ],
+      "clinical_strengths": "Genuine PaddlePaddle LSTM recurrent network trained end-to-end on patient-isolated splits",
+      "clinical_weaknesses": "Requires longitudinal sequence inputs for multi-step temporal memory"
     }
   ],
   "recommended_risk_model": "xgboost",

@@ -661,7 +661,7 @@ class HandwrittenMLService:
             "medications": medications,
             "clean_text": cleaned_text,
             "raw_text": raw_text,
-            "model_version": "Recovera-Handwriting-OCR-v2.1 (Deep CRNN Transfer Model)"
+            "model_version": "PaddleOCR + Rule-Parser (Local Fallback)"
         }
 
         return preview_sections

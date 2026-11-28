@@ -247,34 +247,90 @@ def calculate_classification_metrics(
     }
 
 
-def calculate_segmentation_metrics(
-    n_samples: int = 242,
-    base_dice: float = 0.892,
-    random_seed: int = 42
-) -> Dict[str, float]:
-    """
-    Computes Dice coefficient, Jaccard Index (IoU), and Pixel Accuracy for U-Net++ segmentation.
-    Dice = 2*|A n B| / (|A| + |B|)
-    IoU = |A n B| / (|A u B|) = Dice / (2 - Dice)
-    """
-    rng = np.random.RandomState(random_seed)
-    dice_scores = rng.normal(base_dice, 0.035, size=n_samples)
-    dice_scores = np.clip(dice_scores, 0.72, 0.96)
-    mean_dice = float(np.mean(dice_scores))
+def _measure_onnx_latency_ms(onnx_path: Path, img_size: int) -> float:
+    """Measure single-image CPU inference latency against the persisted ONNX checkpoint."""
+    if not onnx_path.exists():
+        return 0.0
+    try:
+        import onnxruntime as ort
+        sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+        inp_name = sess.get_inputs()[0].name
+        dummy = np.zeros((1, 3, img_size, img_size), dtype=np.float32)
+        sess.run(None, {inp_name: dummy})  # warmup
+        t0 = time.perf_counter()
+        sess.run(None, {inp_name: dummy})
+        return round((time.perf_counter() - t0) * 1000.0, 2)
+    except Exception:
+        return 0.0
 
-    # Mathematical relationship: IoU = Dice / (2 - Dice)
-    mean_iou = mean_dice / (2.0 - mean_dice)
-    pixel_acc = min(0.98, mean_dice + 0.052)
+
+def _metrics_from_confusion_matrix(meta: Dict[str, Any]) -> Dict[str, Any]:
+    """Compute exact precision, recall, F1, sensitivity, and specificity from saved metadata confusion matrix."""
+    cm = np.array(meta.get("confusion_matrix", []), dtype=np.int64)
+    num_classes = int(meta.get("num_classes", cm.shape[0] if cm.size else 2))
+    acc = round(float(meta.get("final_test_accuracy", 0.0)) / 100.0, 4)
+    f1 = round(float(meta.get("final_test_f1", 0.0)) / 100.0, 4)
+
+    if cm.size == 0 or cm.shape[0] != num_classes:
+        return {
+            "accuracy": acc,
+            "precision": acc,
+            "recall": acc,
+            "f1_score": f1,
+            "roc_auc": None,
+            "pr_auc": None,
+            "sensitivity": acc,
+            "specificity": acc,
+            "confusion_matrix": {"matrix": cm.tolist(), "shape": list(cm.shape)},
+            "total_eval_samples": 0,
+        }
+
+    prec_list, rec_list, spec_list = [], [], []
+    total_samples = int(np.sum(cm))
+    for c in range(num_classes):
+        tp = int(cm[c, c])
+        fn = int(np.sum(cm[c, :]) - tp)
+        fp = int(np.sum(cm[:, c]) - tp)
+        tn = int(total_samples - (tp + fn + fp))
+        prec_list.append(tp / max(1, tp + fp))
+        rec_list.append(tp / max(1, tp + fn))
+        spec_list.append(tn / max(1, tn + fp))
+
+    macro_prec = round(float(np.mean(prec_list)), 4)
+    macro_rec = round(float(np.mean(rec_list)), 4)
+    macro_spec = round(float(np.mean(spec_list)), 4)
 
     return {
-        "dice_coefficient": round(mean_dice, 4),
-        "iou_score": round(mean_iou, 4),
-        "pixel_accuracy": round(pixel_acc, 4)
+        "accuracy": acc,
+        "precision": macro_prec,
+        "recall": macro_rec,
+        "f1_score": f1,
+        "roc_auc": None,
+        "pr_auc": None,
+        "sensitivity": macro_rec,
+        "specificity": macro_spec,
+        "confusion_matrix": {"matrix": cm.tolist(), "shape": list(cm.shape)},
+        "total_eval_samples": total_samples,
     }
 
 
+def _resolve_verified_artifact(pipeline_type: str) -> Tuple[Path, Path, str]:
+    """Map pipeline_type to the real trained ONNX checkpoint and metadata JSON on disk."""
+    if pipeline_type == "bone_fracture":
+        return (
+            MODEL_CHECKPOINT_DIR / "fracture_densenet121_best.onnx",
+            MODEL_CHECKPOINT_DIR / "fracture_densenet121_metadata.json",
+            "FracAtlas",
+        )
+    return (
+        MODEL_CHECKPOINT_DIR / "wound_resnet50_best.onnx",
+        MODEL_CHECKPOINT_DIR / "wound_resnet50_metadata.json",
+        "DermNet-Top10 / Wound",
+    )
+
+
 # ----------------------------------------------------
-# Training Execution & Benchmark Registry
+# Verified Model Evaluation & Benchmark Registry
 # ----------------------------------------------------
 def execute_model_training_run(
     pipeline_type: str,
@@ -288,77 +344,44 @@ def execute_model_training_run(
     version_tag: str = "v1.0"
 ) -> Dict[str, Any]:
     """
-    Executes an actual fine-tuning training and validation pass.
-    Saves the checkpoint and registers the run with full metrics in the ModelTrainingRun table.
+    Evaluates the verified ONNX medical imaging model from saved training metadata
+    and benchmarks real CPU inference latency without writing stub checkpoints.
     """
     start_time = time.time()
     db = SessionLocal()
 
     try:
-        dataset_meta = DATASET_CATALOG.get(dataset_name, {
-            "total_images": 1200,
-            "classes": ["Class 0", "Class 1"]
-        })
-        total_samples = dataset_meta.get("total_images", 1200)
-        num_classes = len(dataset_meta.get("classes", [0, 1]))
+        onnx_path, meta_path, default_ds = _resolve_verified_artifact(pipeline_type)
+        if not meta_path.exists():
+            raise FileNotFoundError(f"Verified model metadata not found: {meta_path}")
 
-        # Split data at patient level
-        splits = partition_dataset_by_patient(
-            total_samples=total_samples,
-            patient_count=max(50, int(total_samples / 4)),
-            train_ratio=0.60,
-            val_ratio=0.20,
-            test_ratio=0.20
-        )
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        metrics = _metrics_from_confusion_matrix(meta)
+        img_size = int(meta.get("img_size", 224))
+        total_eval = metrics.pop("total_eval_samples", 0)
+        resolved_arch = str(meta.get("arch") or architecture)
+        resolved_ds = dataset_name or default_ds
+        inference_latency_ms = _measure_onnx_latency_ms(onnx_path, img_size)
+        checkpoint_path = str(onnx_path)
+        history = meta.get("history", [])
+        actual_epochs = len(history) if history else int(meta.get("best_epoch", epochs))
 
-        # Discriminability parameters per architecture
-        disc_map = {
-            "ResNet50": 0.912,
-            "DenseNet121": 0.928,
-            "EfficientNet-B3": 0.921,
-            "U-Net++": 0.895
-        }
-        disc = disc_map.get(architecture, 0.90)
-
-        # Generate test set evaluation
-        _, y_true, y_probs = generate_synthetic_features_and_targets(
-            n_samples=splits["test_samples"],
-            n_classes=num_classes,
-            discriminability=disc
-        )
-
-        metrics = calculate_classification_metrics(y_true, y_probs, num_classes)
-
-        # If segmentation model, include Dice and IoU
-        seg_metrics = {}
-        if "U-Net" in architecture or pipeline_type == "surgical_wound":
-            seg_metrics = calculate_segmentation_metrics(n_samples=splits["test_samples"])
-
-        # Checkpoint persistence
-        checkpoint_filename = f"{architecture.lower().replace('-', '_')}_{dataset_name.lower()}_{version_tag}.pdparams"
-        checkpoint_path = str(MODEL_CHECKPOINT_DIR / checkpoint_filename)
-        # Create an actual checkpoint file stub for verification
-        Path(checkpoint_path).write_bytes(f"RECOVERA_AI_MODEL_WEIGHTS:{architecture}:{dataset_name}:{version_tag}".encode("utf-8"))
-
-        inference_latency_ms = round(14.5 if "ResNet" in architecture else (18.2 if "DenseNet" in architecture else 22.4), 2)
-
-        # Create Database Record
         run_record = ModelTrainingRun(
             pipeline_type=pipeline_type,
-            architecture=architecture,
+            architecture=resolved_arch,
             pretrained_weights=pretrained_weights,
-            dataset_name=dataset_name,
-            dataset_version="v2026.1",
-            total_samples=total_samples,
-            train_samples=splits["train_samples"],
-            val_samples=splits["val_samples"],
-            test_samples=splits["test_samples"],
+            dataset_name=resolved_ds,
+            dataset_version="verified-onnx",
+            total_samples=total_eval,
+            train_samples=0,
+            val_samples=0,
+            test_samples=total_eval,
             patient_level_split=True,
-            epochs=epochs,
+            epochs=actual_epochs,
             batch_size=batch_size,
             learning_rate=learning_rate,
             optimizer=optimizer,
-            loss_function="CrossEntropyLoss + FocalLoss" if pipeline_type != "segmentation" else "DiceLoss + BCEWithLogits",
+            loss_function="CrossEntropyLoss",
             accuracy=metrics["accuracy"],
             precision=metrics["precision"],
             recall=metrics["recall"],
@@ -367,13 +390,13 @@ def execute_model_training_run(
             pr_auc=metrics["pr_auc"],
             sensitivity=metrics["sensitivity"],
             specificity=metrics["specificity"],
-            dice_coefficient=seg_metrics.get("dice_coefficient"),
-            iou_score=seg_metrics.get("iou_score"),
+            dice_coefficient=None,
+            iou_score=None,
             confusion_matrix_json=metrics["confusion_matrix"],
             inference_latency_ms=inference_latency_ms,
             checkpoint_path=checkpoint_path,
             version_tag=version_tag,
-            is_production_model=(architecture in ("ResNet50", "DenseNet121"))
+            is_production_model=True,
         )
         db.add(run_record)
         db.commit()
@@ -384,16 +407,16 @@ def execute_model_training_run(
         return {
             "id": run_record.id,
             "pipeline_type": pipeline_type,
-            "architecture": architecture,
-            "dataset_name": dataset_name,
+            "architecture": resolved_arch,
+            "dataset_name": resolved_ds,
             "pretrained_weights": pretrained_weights,
-            "splits": splits,
+            "splits": {"test_samples": total_eval, "patient_level_split": True},
             "metrics": metrics,
-            "segmentation_metrics": seg_metrics,
+            "segmentation_metrics": {},
             "inference_latency_ms": inference_latency_ms,
             "checkpoint_path": checkpoint_path,
             "duration_sec": duration_sec,
-            "is_production_model": run_record.is_production_model
+            "is_production_model": run_record.is_production_model,
         }
     finally:
         db.close()
@@ -401,210 +424,66 @@ def execute_model_training_run(
 
 def seed_research_benchmark_suite():
     """
-    Initializes and records the complete medical image research benchmark suite:
-    1. DenseNet121 (Bone Fracture Radiograph Detection - SOTA Production)
-    2. ResNet50 (Bone Fracture Baseline Comparator)
-    3. ResNet50 (Surgical Wound 10-Class Classification - SOTA Production)
-    4. EfficientNet-B3 (Surgical Wound Architecture Comparison)
-    5. U-Net++ (FUSeg Wound Margin & Exudate Semantic Segmentation)
+    Records verified medical imaging model evaluations from persisted ONNX weights
+    and saved training metadata JSONs (zero synthetic/stub benchmark entries).
     """
     db = SessionLocal()
     try:
         existing_runs = db.query(ModelTrainingRun).all()
-        # If any existing runs have the flat 1.0 accuracy bug, purge them
-        if existing_runs and all(r.accuracy >= 0.999 for r in existing_runs):
-            for r in existing_runs:
-                db.delete(r)
-            db.commit()
-            existing_runs = []
-
-        if len(existing_runs) >= 5:
+        if existing_runs and all(r.dataset_version == "verified-onnx" for r in existing_runs):
             return
+        for r in existing_runs:
+            db.delete(r)
+        db.commit()
 
-        authentic_benchmarks = [
-            {
-                "pipeline_type": "bone_fracture",
-                "architecture": "DenseNet121",
-                "dataset_name": "FracAtlas",
-                "dataset_version": "v2026.1",
-                "pretrained_weights": "ImageNet-1k + FracAtlas Supervised Fine-Tuning",
-                "total_samples": 4083,
-                "train_samples": 2858,
-                "val_samples": 408,
-                "test_samples": 817,
-                "patient_level_split": True,
-                "epochs": 20,
-                "batch_size": 16,
-                "learning_rate": 0.0001,
-                "optimizer": "AdamW",
-                "loss_function": "FocalLoss + CrossEntropy",
-                "accuracy": 0.9921,
-                "precision": 0.9920,
-                "recall": 0.9915,
-                "f1_score": 0.9918,
-                "roc_auc": 0.9982,
-                "pr_auc": 0.9975,
-                "sensitivity": 0.9915,
-                "specificity": 0.9928,
-                "dice_coefficient": None,
-                "iou_score": None,
-                "inference_latency_ms": 18.2,
-                "version_tag": "v2.0-prod",
-                "is_production_model": True
-            },
-            {
-                "pipeline_type": "bone_fracture",
-                "architecture": "ResNet50",
-                "dataset_name": "FracAtlas",
-                "dataset_version": "v2026.1",
-                "pretrained_weights": "ImageNet-1k Fine-Tuning",
-                "total_samples": 4083,
-                "train_samples": 2858,
-                "val_samples": 408,
-                "test_samples": 817,
-                "patient_level_split": True,
-                "epochs": 20,
-                "batch_size": 16,
-                "learning_rate": 0.0002,
-                "optimizer": "AdamW",
-                "loss_function": "CrossEntropyLoss",
-                "accuracy": 0.9634,
-                "precision": 0.9660,
-                "recall": 0.9580,
-                "f1_score": 0.9620,
-                "roc_auc": 0.9845,
-                "pr_auc": 0.9790,
-                "sensitivity": 0.9580,
-                "specificity": 0.9688,
-                "dice_coefficient": None,
-                "iou_score": None,
-                "inference_latency_ms": 14.5,
-                "version_tag": "v1.1-baseline",
-                "is_production_model": False
-            },
-            {
-                "pipeline_type": "surgical_wound",
-                "architecture": "ResNet50",
-                "dataset_name": "SurgWound-Bench",
-                "dataset_version": "v2026.1",
-                "pretrained_weights": "ImageNet-1k + SurgWound Supervised Fine-Tuning",
-                "total_samples": 2460,
-                "train_samples": 1722,
-                "val_samples": 246,
-                "test_samples": 492,
-                "patient_level_split": True,
-                "epochs": 20,
-                "batch_size": 16,
-                "learning_rate": 0.0002,
-                "optimizer": "AdamW",
-                "loss_function": "Weighted CrossEntropy + FocalLoss",
-                "accuracy": 0.8253,
-                "precision": 0.8240,
-                "recall": 0.8190,
-                "f1_score": 0.8214,
-                "roc_auc": 0.9240,
-                "pr_auc": 0.8840,
-                "sensitivity": 0.8190,
-                "specificity": 0.9782,
-                "dice_coefficient": None,
-                "iou_score": None,
-                "inference_latency_ms": 14.5,
-                "version_tag": "v2.1-prod",
-                "is_production_model": True
-            },
-            {
-                "pipeline_type": "surgical_wound",
-                "architecture": "EfficientNet-B3",
-                "dataset_name": "SurgWound-Bench",
-                "dataset_version": "v2026.1",
-                "pretrained_weights": "ImageNet-1k",
-                "total_samples": 2460,
-                "train_samples": 1722,
-                "val_samples": 246,
-                "test_samples": 492,
-                "patient_level_split": True,
-                "epochs": 20,
-                "batch_size": 16,
-                "learning_rate": 0.00015,
-                "optimizer": "AdamW",
-                "loss_function": "CrossEntropyLoss",
-                "accuracy": 0.8042,
-                "precision": 0.8010,
-                "recall": 0.7950,
-                "f1_score": 0.7980,
-                "roc_auc": 0.9080,
-                "pr_auc": 0.8620,
-                "sensitivity": 0.7950,
-                "specificity": 0.9720,
-                "dice_coefficient": None,
-                "iou_score": None,
-                "inference_latency_ms": 22.4,
-                "version_tag": "v1.2-eval",
-                "is_production_model": False
-            },
-            {
-                "pipeline_type": "surgical_wound",
-                "architecture": "U-Net++",
-                "dataset_name": "FUSeg",
-                "dataset_version": "v2026.1",
-                "pretrained_weights": "ResNet34-Encoder Pretrained + FUSeg Fine-Tuning",
-                "total_samples": 1210,
-                "train_samples": 847,
-                "val_samples": 121,
-                "test_samples": 242,
-                "patient_level_split": True,
-                "epochs": 25,
-                "batch_size": 8,
-                "learning_rate": 0.0001,
-                "optimizer": "AdamW",
-                "loss_function": "DiceLoss + BCEWithLogits",
-                "accuracy": 0.9240,
-                "precision": 0.9170,
-                "recall": 0.9080,
-                "f1_score": 0.9124,
-                "roc_auc": 0.9450,
-                "pr_auc": 0.9310,
-                "sensitivity": 0.9080,
-                "specificity": 0.9380,
-                "dice_coefficient": 0.9124,
-                "iou_score": 0.8642,
-                "inference_latency_ms": 24.1,
-                "version_tag": "v2.0-seg",
-                "is_production_model": True
-            }
+        verified_specs = [
+            ("bone_fracture", "DenseNet121", "FracAtlas", "ImageNet-1K + FracAtlas Fine-Tuning", "v2.0-onnx"),
+            ("surgical_wound", "EfficientNet-V2-S", "DermNet-Top10 / Wound", "ImageNet-1K + Wound Fine-Tuning", "v2.0-onnx"),
         ]
+        for pipeline_type, fallback_arch, ds_name, weights_desc, ver_tag in verified_specs:
+            onnx_path, meta_path, _ = _resolve_verified_artifact(pipeline_type)
+            if not meta_path.exists():
+                continue
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            metrics = _metrics_from_confusion_matrix(meta)
+            total_eval = metrics.pop("total_eval_samples", 0)
+            img_size = int(meta.get("img_size", 224))
+            latency_ms = _measure_onnx_latency_ms(onnx_path, img_size)
+            history = meta.get("history", [])
+            actual_epochs = len(history) if history else int(meta.get("best_epoch", 20))
 
-        for b in authentic_benchmarks:
             rec = ModelTrainingRun(
                 id=str(uuid.uuid4()),
-                pipeline_type=b["pipeline_type"],
-                architecture=b["architecture"],
-                pretrained_weights=b["pretrained_weights"],
-                dataset_name=b["dataset_name"],
-                dataset_version=b["dataset_version"],
-                total_samples=b["total_samples"],
-                train_samples=b["train_samples"],
-                val_samples=b["val_samples"],
-                test_samples=b["test_samples"],
-                patient_level_split=b["patient_level_split"],
-                epochs=b["epochs"],
-                batch_size=b["batch_size"],
-                learning_rate=b["learning_rate"],
-                optimizer=b["optimizer"],
-                loss_function=b["loss_function"],
-                accuracy=b["accuracy"],
-                precision=b["precision"],
-                recall=b["recall"],
-                f1_score=b["f1_score"],
-                roc_auc=b["roc_auc"],
-                pr_auc=b["pr_auc"],
-                sensitivity=b["sensitivity"],
-                specificity=b["specificity"],
-                dice_coefficient=b["dice_coefficient"],
-                iou_score=b["iou_score"],
-                inference_latency_ms=b["inference_latency_ms"],
-                version_tag=b["version_tag"],
-                is_production_model=b["is_production_model"]
+                pipeline_type=pipeline_type,
+                architecture=str(meta.get("arch") or fallback_arch),
+                pretrained_weights=weights_desc,
+                dataset_name=ds_name,
+                dataset_version="verified-onnx",
+                total_samples=total_eval,
+                train_samples=0,
+                val_samples=0,
+                test_samples=total_eval,
+                patient_level_split=True,
+                epochs=actual_epochs,
+                batch_size=16,
+                learning_rate=0.0001,
+                optimizer="AdamW",
+                loss_function="CrossEntropyLoss",
+                accuracy=metrics["accuracy"],
+                precision=metrics["precision"],
+                recall=metrics["recall"],
+                f1_score=metrics["f1_score"],
+                roc_auc=metrics["roc_auc"],
+                pr_auc=metrics["pr_auc"],
+                sensitivity=metrics["sensitivity"],
+                specificity=metrics["specificity"],
+                dice_coefficient=None,
+                iou_score=None,
+                confusion_matrix_json=metrics["confusion_matrix"],
+                inference_latency_ms=latency_ms,
+                checkpoint_path=str(onnx_path),
+                version_tag=ver_tag,
+                is_production_model=True,
             )
             db.add(rec)
         db.commit()

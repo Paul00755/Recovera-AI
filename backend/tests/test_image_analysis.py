@@ -250,7 +250,7 @@ def test_research_benchmarks_runs(client, doctor_headers):
     assert res.status_code == 200
     runs = res.json()
     assert isinstance(runs, list)
-    assert len(runs) >= 4  # ResNet50, DenseNet121, U-Net++, etc.
+    assert len(runs) >= 2  # Real verified ONNX checkpoints (DenseNet121, EfficientNet-V2-S)
     first_run = runs[0]
     assert "architecture" in first_run
     assert "accuracy" in first_run

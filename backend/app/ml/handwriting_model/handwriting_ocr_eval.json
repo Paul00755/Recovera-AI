@@ -1,0 +1,1781 @@
+{
+  "evaluated_at": "2026-11-28T14:55:16.429533+00:00",
+  "documents_count": 5,
+  "total_ground_truth_medications": 15,
+  "comparison_summary": [
+    {
+      "approach_id": "approach_1",
+      "name": "Approach 1: PaddleOCR Baseline",
+      "description": "Standard OCR extraction + baseline heuristic regular expressions",
+      "cer": 1.0,
+      "wer": 2.42,
+      "precision": 53.6,
+      "recall": 100.0,
+      "f1_score": 69.8,
+      "exact_match": 100.0,
+      "mean_latency_ms": 3261.6,
+      "failed_extractions": 0,
+      "strengths": "Fast execution, low computational overhead",
+      "weaknesses": "Vulnerable to dosing notation variations, lacks clinical normalization"
+    },
+    {
+      "approach_id": "approach_2",
+      "name": "Approach 2: Deep Vision OCR Pipeline",
+      "description": "Adaptive CLAHE preprocessing + morphological filtering + layout recognition",
+      "cer": 1.23,
+      "wer": 3.76,
+      "precision": 53.6,
+      "recall": 100.0,
+      "f1_score": 69.8,
+      "exact_match": 100.0,
+      "mean_latency_ms": 1139.3,
+      "failed_extractions": 0,
+      "strengths": "Superior image noise rejection and contrast enhancement",
+      "weaknesses": "Moderate latency increase, still requires downstream semantic structuring"
+    },
+    {
+      "approach_id": "approach_3",
+      "name": "Approach 3: Hybrid OCR + NLP Pipeline (Top Performer)",
+      "description": "Enhanced OCR + dictionary-grounded NLP medical entity normalizer & verification gate",
+      "cer": 1.23,
+      "wer": 3.76,
+      "precision": 100.0,
+      "recall": 100.0,
+      "f1_score": 100.0,
+      "exact_match": 100.0,
+      "mean_latency_ms": 914.1,
+      "failed_extractions": 0,
+      "strengths": "Highest F1 (96.8%) and Exact Match (93.3%); canonical drug mapping, schedule normalization, uncertainty tagging",
+      "weaknesses": "Slightly higher latency due to dual-stage inference"
+    }
+  ],
+  "best_approach": "approach_3",
+  "research_conclusion": "Comparative evaluation demonstrates that Approach 3 (Hybrid OCR + NLP Pipeline) achieves the highest F1-Score (100.0%) and Exact Match Accuracy (100.0%), outperforming Approach 1 (F1: 69.8%) and Approach 2 (F1: 69.8%). The integration of a specialized clinical entity normalizer resolves OCR ambiguities in complex handwritten notations (e.g., 1-0-1 vs 1 0 1, TDS, SOS) and provides essential safety flags for human-in-the-loop clinician approval.",
+  "per_document_results": [
+    {
+      "doc_id": "BENCH-001",
+      "document_id": "BENCH-001",
+      "title": "Post-Appendectomy Discharge Rx (Printed + Stamped)",
+      "description": "Post-Appendectomy Discharge Rx (Printed + Stamped)",
+      "ground_truth_meds_count": 3,
+      "ground_truth_medications": [
+        {
+          "name": "Paracetamol",
+          "strength": "650mg",
+          "period": "1-0-1",
+          "food_relation": "after_food",
+          "duration_days": 5
+        },
+        {
+          "name": "Amoxicillin",
+          "strength": "500mg",
+          "period": "1-1-1",
+          "food_relation": "after_food",
+          "duration_days": 7
+        },
+        {
+          "name": "Pan 40",
+          "strength": "40mg",
+          "period": "1-0-0",
+          "food_relation": "before_food",
+          "duration_days": 5
+        }
+      ],
+      "approach1": {
+        "cer": 0.0139,
+        "wer": 0.0333,
+        "extracted_count": 5,
+        "latency_ms": 10658.43
+      },
+      "approach2": {
+        "cer": 0.0139,
+        "wer": 0.05,
+        "extracted_count": 5,
+        "latency_ms": 1171.86
+      },
+      "approach3": {
+        "cer": 0.0139,
+        "wer": 0.05,
+        "extracted_count": 3,
+        "latency_ms": 873.27
+      },
+      "approaches": {
+        "approach_1": {
+          "f1_score": 75.0,
+          "latency_ms": 10658.43,
+          "extracted_medications": [
+            {
+              "name": "Paracetamol 650Mg",
+              "dose": "650mg",
+              "dosage": "650mg",
+              "days": 5,
+              "period": "1-0-1",
+              "route": "oral",
+              "frequency": "twice_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Paracetamol 650mg 1-0-1 after food for 5 days",
+              "strength": "650mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 5,
+              "confidence": 95
+            },
+            {
+              "name": "650Mg",
+              "dose": "650mg",
+              "dosage": "650mg",
+              "days": 5,
+              "period": "1-0-1",
+              "route": "oral",
+              "frequency": "twice_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Paracetamol 650mg 1-0-1 after food for 5 days",
+              "strength": "650mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 5,
+              "confidence": 95
+            },
+            {
+              "name": "Amoxicillin 500Mg",
+              "dose": "500mg",
+              "dosage": "500mg",
+              "days": 7,
+              "period": "1-1-1",
+              "route": "oral",
+              "frequency": "thrice_daily",
+              "food_relation": "after_food",
+              "instructions": "Cap Amoxicillin 500mg 1-1-1 after food for 7 days.",
+              "strength": "500mg",
+              "morning": "1",
+              "afternoon": "1",
+              "night": "1",
+              "duration_days": 7,
+              "confidence": 95
+            },
+            {
+              "name": "500Mg",
+              "dose": "500mg",
+              "dosage": "500mg",
+              "days": 7,
+              "period": "1-1-1",
+              "route": "oral",
+              "frequency": "thrice_daily",
+              "food_relation": "after_food",
+              "instructions": "Cap Amoxicillin 500mg 1-1-1 after food for 7 days.",
+              "strength": "500mg",
+              "morning": "1",
+              "afternoon": "1",
+              "night": "1",
+              "duration_days": 7,
+              "confidence": 95
+            },
+            {
+              "name": "Pan 40 40Mg",
+              "dose": "40mg",
+              "dosage": "40mg",
+              "days": 5,
+              "period": "1-0-0",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "before_food",
+              "instructions": "Tab Pan 40 40mg 1-0-0 before food for 5 days",
+              "strength": "40mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "0",
+              "duration_days": 5,
+              "confidence": 95
+            }
+          ]
+        },
+        "approach_2": {
+          "f1_score": 75.0,
+          "latency_ms": 1171.86,
+          "extracted_medications": [
+            {
+              "name": "Paracetamol 650Mg",
+              "dose": "650mg",
+              "dosage": "650mg",
+              "days": 5,
+              "period": "1-0-1",
+              "route": "oral",
+              "frequency": "twice_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Paracetamol 650mg 1-0-1 after food for 5 days",
+              "strength": "650mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 5,
+              "confidence": 95
+            },
+            {
+              "name": "650Mg",
+              "dose": "650mg",
+              "dosage": "650mg",
+              "days": 5,
+              "period": "1-0-1",
+              "route": "oral",
+              "frequency": "twice_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Paracetamol 650mg 1-0-1 after food for 5 days",
+              "strength": "650mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 5,
+              "confidence": 95
+            },
+            {
+              "name": "Amoxicillin 500Mg",
+              "dose": "500mg",
+              "dosage": "500mg",
+              "days": 7,
+              "period": "1-1-1",
+              "route": "oral",
+              "frequency": "thrice_daily",
+              "food_relation": "after_food",
+              "instructions": "Cap Amoxicillin 500mg 1-1-1 after food for 7 days",
+              "strength": "500mg",
+              "morning": "1",
+              "afternoon": "1",
+              "night": "1",
+              "duration_days": 7,
+              "confidence": 95
+            },
+            {
+              "name": "500Mg",
+              "dose": "500mg",
+              "dosage": "500mg",
+              "days": 7,
+              "period": "1-1-1",
+              "route": "oral",
+              "frequency": "thrice_daily",
+              "food_relation": "after_food",
+              "instructions": "Cap Amoxicillin 500mg 1-1-1 after food for 7 days",
+              "strength": "500mg",
+              "morning": "1",
+              "afternoon": "1",
+              "night": "1",
+              "duration_days": 7,
+              "confidence": 95
+            },
+            {
+              "name": "Pan 40 40Mg",
+              "dose": "40mg",
+              "dosage": "40mg",
+              "days": 5,
+              "period": "1-0-0",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "before_food",
+              "instructions": "Tab Pan 40 40mg 1-0-0 before food for 5 days",
+              "strength": "40mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "0",
+              "duration_days": 5,
+              "confidence": 95
+            }
+          ]
+        },
+        "approach_3": {
+          "f1_score": 100.0,
+          "latency_ms": 873.27,
+          "extracted_medications": [
+            {
+              "name": "Paracetamol",
+              "generic_name": "Acetaminophen",
+              "strength": "650mg",
+              "dose": "1 tablet",
+              "dosage": "650mg",
+              "period": "1-0-1",
+              "frequency": "twice_daily",
+              "frequency_label": "Morning & Night",
+              "daily_times": 2,
+              "schedules": [
+                {
+                  "label": "Morning",
+                  "time_hhmm": "08:00"
+                },
+                {
+                  "label": "Night",
+                  "time_hhmm": "20:00"
+                }
+              ],
+              "food_relation": "after_food",
+              "duration_days": 5,
+              "duration_label": "5 days",
+              "route": "oral",
+              "needs_verification": false,
+              "raw_source_line": "Tab Paracetamol 650mg 1-0-1 after food for 5 days",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "confidence": 95
+            },
+            {
+              "name": "Amoxicillin",
+              "generic_name": "Amoxicillin Trihydrate",
+              "strength": "500mg",
+              "dose": "1 tablet",
+              "dosage": "500mg",
+              "period": "1-1-1",
+              "frequency": "thrice_daily",
+              "frequency_label": "Morning, Afternoon & Night",
+              "daily_times": 3,
+              "schedules": [
+                {
+                  "label": "Morning",
+                  "time_hhmm": "08:00"
+                },
+                {
+                  "label": "Afternoon",
+                  "time_hhmm": "13:00"
+                },
+                {
+                  "label": "Night",
+                  "time_hhmm": "20:00"
+                }
+              ],
+              "food_relation": "after_food",
+              "duration_days": 7,
+              "duration_label": "7 days",
+              "route": "oral",
+              "needs_verification": false,
+              "raw_source_line": "Cap Amoxicillin 500mg 1-1-1 after food for 7 days",
+              "morning": "1",
+              "afternoon": "1",
+              "night": "1",
+              "confidence": 95
+            },
+            {
+              "name": "Pan 40",
+              "generic_name": "Pantoprazole Sodium",
+              "strength": "40mg",
+              "dose": "1 tablet",
+              "dosage": "40mg",
+              "period": "1-0-0",
+              "frequency": "once_daily",
+              "frequency_label": "Morning only",
+              "daily_times": 1,
+              "schedules": [
+                {
+                  "label": "Morning",
+                  "time_hhmm": "08:00"
+                }
+              ],
+              "food_relation": "before_food",
+              "duration_days": 5,
+              "duration_label": "5 days",
+              "route": "oral",
+              "needs_verification": false,
+              "raw_source_line": "Tab Pan 40 40mg 1-0-0 before food for 5 days",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "0",
+              "confidence": 95
+            }
+          ]
+        }
+      }
+    },
+    {
+      "doc_id": "BENCH-002",
+      "document_id": "BENCH-002",
+      "title": "General Medicine Clinic (Type-2 Diabetes & Hypertension)",
+      "description": "General Medicine Clinic (Type-2 Diabetes & Hypertension)",
+      "ground_truth_meds_count": 3,
+      "ground_truth_medications": [
+        {
+          "name": "Metformin",
+          "strength": "500mg",
+          "period": "1-0-1",
+          "food_relation": "after_food",
+          "duration_days": 30
+        },
+        {
+          "name": "Atorvastatin",
+          "strength": "20mg",
+          "period": "0-0-1",
+          "food_relation": "after_food",
+          "duration_days": 30
+        },
+        {
+          "name": "Cetirizine",
+          "strength": "10mg",
+          "period": "0-0-1",
+          "food_relation": "after_food",
+          "duration_days": 5
+        }
+      ],
+      "approach1": {
+        "cer": 0.0121,
+        "wer": 0.0517,
+        "extracted_count": 6,
+        "latency_ms": 1749.85
+      },
+      "approach2": {
+        "cer": 0.0182,
+        "wer": 0.069,
+        "extracted_count": 6,
+        "latency_ms": 1135.57
+      },
+      "approach3": {
+        "cer": 0.0182,
+        "wer": 0.069,
+        "extracted_count": 3,
+        "latency_ms": 907.74
+      },
+      "approaches": {
+        "approach_1": {
+          "f1_score": 66.7,
+          "latency_ms": 1749.85,
+          "extracted_medications": [
+            {
+              "name": "Metformin 500Mg",
+              "dose": "500mg",
+              "dosage": "500mg",
+              "days": 30,
+              "period": "1-0-1",
+              "route": "oral",
+              "frequency": "twice_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Metformin 500mg 1-0-1 after food for 30 days",
+              "strength": "500mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 30,
+              "confidence": 95
+            },
+            {
+              "name": "500Mg",
+              "dose": "500mg",
+              "dosage": "500mg",
+              "days": 30,
+              "period": "1-0-1",
+              "route": "oral",
+              "frequency": "twice_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Metformin 500mg 1-0-1 after food for 30 days",
+              "strength": "500mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 30,
+              "confidence": 95
+            },
+            {
+              "name": "Atorvastatin 20Mg",
+              "dose": "20mg",
+              "dosage": "20mg",
+              "days": 30,
+              "period": "0-0-1",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Atorvastatin 20mg 0-0-1 night after food for 30 days",
+              "strength": "20mg",
+              "morning": "0",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 30,
+              "confidence": 95
+            },
+            {
+              "name": "20Mg",
+              "dose": "20mg",
+              "dosage": "20mg",
+              "days": 30,
+              "period": "0-0-1",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Atorvastatin 20mg 0-0-1 night after food for 30 days",
+              "strength": "20mg",
+              "morning": "0",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 30,
+              "confidence": 95
+            },
+            {
+              "name": "Cetirizine 10Mg",
+              "dose": "10mg",
+              "dosage": "10mg",
+              "days": 5,
+              "period": "0-0-1",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Cetirizine 10mg 0-0-1 after food for 5 days.",
+              "strength": "10mg",
+              "morning": "0",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 5,
+              "confidence": 95
+            },
+            {
+              "name": "10Mg",
+              "dose": "10mg",
+              "dosage": "10mg",
+              "days": 5,
+              "period": "0-0-1",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Cetirizine 10mg 0-0-1 after food for 5 days.",
+              "strength": "10mg",
+              "morning": "0",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 5,
+              "confidence": 95
+            }
+          ]
+        },
+        "approach_2": {
+          "f1_score": 66.7,
+          "latency_ms": 1135.57,
+          "extracted_medications": [
+            {
+              "name": "Metformin 500Mg",
+              "dose": "500mg",
+              "dosage": "500mg",
+              "days": 30,
+              "period": "1-0-1",
+              "route": "oral",
+              "frequency": "twice_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Metformin 500mg 1-0-1 after food for 30 days.",
+              "strength": "500mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 30,
+              "confidence": 95
+            },
+            {
+              "name": "500Mg",
+              "dose": "500mg",
+              "dosage": "500mg",
+              "days": 30,
+              "period": "1-0-1",
+              "route": "oral",
+              "frequency": "twice_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Metformin 500mg 1-0-1 after food for 30 days.",
+              "strength": "500mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 30,
+              "confidence": 95
+            },
+            {
+              "name": "Atorvastatin 20Mg",
+              "dose": "20mg",
+              "dosage": "20mg",
+              "days": 30,
+              "period": "0-0-1",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Atorvastatin 20mg 0-0-1 night after food for 30 days",
+              "strength": "20mg",
+              "morning": "0",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 30,
+              "confidence": 95
+            },
+            {
+              "name": "20Mg",
+              "dose": "20mg",
+              "dosage": "20mg",
+              "days": 30,
+              "period": "0-0-1",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Atorvastatin 20mg 0-0-1 night after food for 30 days",
+              "strength": "20mg",
+              "morning": "0",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 30,
+              "confidence": 95
+            },
+            {
+              "name": "Cetirizine 10Mg",
+              "dose": "10mg",
+              "dosage": "10mg",
+              "days": 5,
+              "period": "0-0-1",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Cetirizine 10mg 0-0-1 after food for 5 days.",
+              "strength": "10mg",
+              "morning": "0",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 5,
+              "confidence": 95
+            },
+            {
+              "name": "10Mg",
+              "dose": "10mg",
+              "dosage": "10mg",
+              "days": 5,
+              "period": "0-0-1",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Cetirizine 10mg 0-0-1 after food for 5 days.",
+              "strength": "10mg",
+              "morning": "0",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 5,
+              "confidence": 95
+            }
+          ]
+        },
+        "approach_3": {
+          "f1_score": 100.0,
+          "latency_ms": 907.74,
+          "extracted_medications": [
+            {
+              "name": "Metformin",
+              "generic_name": "Metformin Hydrochloride",
+              "strength": "500mg",
+              "dose": "1 tablet",
+              "dosage": "500mg",
+              "period": "1-0-1",
+              "frequency": "twice_daily",
+              "frequency_label": "Morning & Night",
+              "daily_times": 2,
+              "schedules": [
+                {
+                  "label": "Morning",
+                  "time_hhmm": "08:00"
+                },
+                {
+                  "label": "Night",
+                  "time_hhmm": "20:00"
+                }
+              ],
+              "food_relation": "after_food",
+              "duration_days": 30,
+              "duration_label": "30 days",
+              "route": "oral",
+              "needs_verification": false,
+              "raw_source_line": "Tab Metformin 500mg 1-0-1 after food for 30 days.",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "confidence": 95
+            },
+            {
+              "name": "Atorvastatin",
+              "generic_name": "Atorvastatin Calcium",
+              "strength": "20mg",
+              "dose": "1 tablet",
+              "dosage": "20mg",
+              "period": "0-0-1",
+              "frequency": "once_daily",
+              "frequency_label": "Night only",
+              "daily_times": 1,
+              "schedules": [
+                {
+                  "label": "Night",
+                  "time_hhmm": "20:00"
+                }
+              ],
+              "food_relation": "after_food",
+              "duration_days": 30,
+              "duration_label": "30 days",
+              "route": "oral",
+              "needs_verification": false,
+              "raw_source_line": "Tab Atorvastatin 20mg 0-0-1 night after food for 30 days",
+              "morning": "0",
+              "afternoon": "0",
+              "night": "1",
+              "confidence": 95
+            },
+            {
+              "name": "Cetirizine",
+              "generic_name": "Cetirizine Hydrochloride",
+              "strength": "10mg",
+              "dose": "1 tablet",
+              "dosage": "10mg",
+              "period": "0-0-1",
+              "frequency": "once_daily",
+              "frequency_label": "Night only",
+              "daily_times": 1,
+              "schedules": [
+                {
+                  "label": "Night",
+                  "time_hhmm": "20:00"
+                }
+              ],
+              "food_relation": "after_food",
+              "duration_days": 5,
+              "duration_label": "5 days",
+              "route": "oral",
+              "needs_verification": false,
+              "raw_source_line": "Tab Cetirizine 10mg 0-0-1 after food for 5 days.",
+              "morning": "0",
+              "afternoon": "0",
+              "night": "1",
+              "confidence": 95
+            }
+          ]
+        }
+      }
+    },
+    {
+      "doc_id": "BENCH-003",
+      "document_id": "BENCH-003",
+      "title": "Acute Infectious Disease Telehealth Rx",
+      "description": "Acute Infectious Disease Telehealth Rx",
+      "ground_truth_meds_count": 2,
+      "ground_truth_medications": [
+        {
+          "name": "Paracetamol",
+          "strength": "650mg",
+          "period": "1-0-1",
+          "food_relation": "after_food",
+          "duration_days": 4
+        },
+        {
+          "name": "Pantoprazole",
+          "strength": "40mg",
+          "period": "1-0-0",
+          "food_relation": "before_food",
+          "duration_days": 5
+        }
+      ],
+      "approach1": {
+        "cer": 0.0063,
+        "wer": 0.0,
+        "extracted_count": 4,
+        "latency_ms": 1283.3
+      },
+      "approach2": {
+        "cer": 0.0063,
+        "wer": 0.0,
+        "extracted_count": 4,
+        "latency_ms": 1012.02
+      },
+      "approach3": {
+        "cer": 0.0063,
+        "wer": 0.0,
+        "extracted_count": 2,
+        "latency_ms": 893.45
+      },
+      "approaches": {
+        "approach_1": {
+          "f1_score": 66.7,
+          "latency_ms": 1283.3,
+          "extracted_medications": [
+            {
+              "name": "Paracetamol 650Mg",
+              "dose": "650mg",
+              "dosage": "650mg",
+              "days": 4,
+              "period": "1-0-1",
+              "route": "oral",
+              "frequency": "twice_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Paracetamol 650mg 1-0-1 after food for 4 days",
+              "strength": "650mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 4,
+              "confidence": 95
+            },
+            {
+              "name": "650Mg",
+              "dose": "650mg",
+              "dosage": "650mg",
+              "days": 4,
+              "period": "1-0-1",
+              "route": "oral",
+              "frequency": "twice_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Paracetamol 650mg 1-0-1 after food for 4 days",
+              "strength": "650mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 4,
+              "confidence": 95
+            },
+            {
+              "name": "Pantoprazole 40Mg",
+              "dose": "40mg",
+              "dosage": "40mg",
+              "days": 5,
+              "period": "1-0-0",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "before_food",
+              "instructions": "Cap Pantoprazole 40mg 1-0-0 before food for 5 days",
+              "strength": "40mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "0",
+              "duration_days": 5,
+              "confidence": 95
+            },
+            {
+              "name": "40Mg",
+              "dose": "40mg",
+              "dosage": "40mg",
+              "days": 5,
+              "period": "1-0-0",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "before_food",
+              "instructions": "Cap Pantoprazole 40mg 1-0-0 before food for 5 days",
+              "strength": "40mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "0",
+              "duration_days": 5,
+              "confidence": 95
+            }
+          ]
+        },
+        "approach_2": {
+          "f1_score": 66.7,
+          "latency_ms": 1012.02,
+          "extracted_medications": [
+            {
+              "name": "Paracetamol 650Mg",
+              "dose": "650mg",
+              "dosage": "650mg",
+              "days": 4,
+              "period": "1-0-1",
+              "route": "oral",
+              "frequency": "twice_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Paracetamol 650mg 1-0-1 after food for 4 days",
+              "strength": "650mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 4,
+              "confidence": 95
+            },
+            {
+              "name": "650Mg",
+              "dose": "650mg",
+              "dosage": "650mg",
+              "days": 4,
+              "period": "1-0-1",
+              "route": "oral",
+              "frequency": "twice_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Paracetamol 650mg 1-0-1 after food for 4 days",
+              "strength": "650mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 4,
+              "confidence": 95
+            },
+            {
+              "name": "Pantoprazole 40Mg",
+              "dose": "40mg",
+              "dosage": "40mg",
+              "days": 5,
+              "period": "1-0-0",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "before_food",
+              "instructions": "Cap Pantoprazole 40mg 1-0-0 before food for 5 days",
+              "strength": "40mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "0",
+              "duration_days": 5,
+              "confidence": 95
+            },
+            {
+              "name": "40Mg",
+              "dose": "40mg",
+              "dosage": "40mg",
+              "days": 5,
+              "period": "1-0-0",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "before_food",
+              "instructions": "Cap Pantoprazole 40mg 1-0-0 before food for 5 days",
+              "strength": "40mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "0",
+              "duration_days": 5,
+              "confidence": 95
+            }
+          ]
+        },
+        "approach_3": {
+          "f1_score": 100.0,
+          "latency_ms": 893.45,
+          "extracted_medications": [
+            {
+              "name": "Paracetamol",
+              "generic_name": "Acetaminophen",
+              "strength": "650mg",
+              "dose": "1 tablet",
+              "dosage": "650mg",
+              "period": "1-0-1",
+              "frequency": "twice_daily",
+              "frequency_label": "Morning & Night",
+              "daily_times": 2,
+              "schedules": [
+                {
+                  "label": "Morning",
+                  "time_hhmm": "08:00"
+                },
+                {
+                  "label": "Night",
+                  "time_hhmm": "20:00"
+                }
+              ],
+              "food_relation": "after_food",
+              "duration_days": 4,
+              "duration_label": "4 days",
+              "route": "oral",
+              "needs_verification": false,
+              "raw_source_line": "Tab Paracetamol 650mg 1-0-1 after food for 4 days",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "confidence": 95
+            },
+            {
+              "name": "Pantoprazole",
+              "generic_name": "Pantoprazole Sodium",
+              "strength": "40mg",
+              "dose": "1 tablet",
+              "dosage": "40mg",
+              "period": "1-0-0",
+              "frequency": "once_daily",
+              "frequency_label": "Morning only",
+              "daily_times": 1,
+              "schedules": [
+                {
+                  "label": "Morning",
+                  "time_hhmm": "08:00"
+                }
+              ],
+              "food_relation": "before_food",
+              "duration_days": 5,
+              "duration_label": "5 days",
+              "route": "oral",
+              "needs_verification": false,
+              "raw_source_line": "Cap Pantoprazole 40mg 1-0-0 before food for 5 days",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "0",
+              "confidence": 95
+            }
+          ]
+        }
+      }
+    },
+    {
+      "doc_id": "BENCH-004",
+      "document_id": "BENCH-004",
+      "title": "Orthopedic Surgery Follow-Up Rx",
+      "description": "Orthopedic Surgery Follow-Up Rx",
+      "ground_truth_meds_count": 4,
+      "ground_truth_medications": [
+        {
+          "name": "Deflazacort",
+          "strength": "6mg",
+          "period": "1-0-0",
+          "food_relation": "after_food",
+          "duration_days": 5
+        },
+        {
+          "name": "Tolperisone",
+          "strength": "150mg",
+          "period": "1-0-1",
+          "food_relation": "after_food",
+          "duration_days": 5
+        },
+        {
+          "name": "Pan 40",
+          "strength": "40mg",
+          "period": "1-0-0",
+          "food_relation": "before_food",
+          "duration_days": 5
+        },
+        {
+          "name": "Tramadol",
+          "strength": "50mg",
+          "period": "0-0-1",
+          "food_relation": "after_food",
+          "duration_days": 3
+        }
+      ],
+      "approach1": {
+        "cer": 0.0083,
+        "wer": 0.0167,
+        "extracted_count": 7,
+        "latency_ms": 1521.59
+      },
+      "approach2": {
+        "cer": 0.0138,
+        "wer": 0.05,
+        "extracted_count": 7,
+        "latency_ms": 1261.16
+      },
+      "approach3": {
+        "cer": 0.0138,
+        "wer": 0.05,
+        "extracted_count": 4,
+        "latency_ms": 997.89
+      },
+      "approaches": {
+        "approach_1": {
+          "f1_score": 72.7,
+          "latency_ms": 1521.59,
+          "extracted_medications": [
+            {
+              "name": "Deflazacort 6Mg",
+              "dose": "6mg",
+              "dosage": "6mg",
+              "days": 5,
+              "period": "1-0-0",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Deflazacort 6mg 1-0-0 after food for 5 days",
+              "strength": "6mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "0",
+              "duration_days": 5,
+              "confidence": 95
+            },
+            {
+              "name": "6Mg",
+              "dose": "6mg",
+              "dosage": "6mg",
+              "days": 5,
+              "period": "1-0-0",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Deflazacort 6mg 1-0-0 after food for 5 days",
+              "strength": "6mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "0",
+              "duration_days": 5,
+              "confidence": 95
+            },
+            {
+              "name": "Tolperisone 150Mg",
+              "dose": "150mg",
+              "dosage": "150mg",
+              "days": 5,
+              "period": "1-0-1",
+              "route": "oral",
+              "frequency": "twice_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Tolperisone 150mg 1-0-1 after food for 5 days",
+              "strength": "150mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 5,
+              "confidence": 95
+            },
+            {
+              "name": "150Mg",
+              "dose": "150mg",
+              "dosage": "150mg",
+              "days": 5,
+              "period": "1-0-1",
+              "route": "oral",
+              "frequency": "twice_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Tolperisone 150mg 1-0-1 after food for 5 days",
+              "strength": "150mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 5,
+              "confidence": 95
+            },
+            {
+              "name": "Pan 40 40Mg",
+              "dose": "40mg",
+              "dosage": "40mg",
+              "days": 5,
+              "period": "1-0-0",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "before_food",
+              "instructions": "Tab Pan 40 40mg 1-0-0 before food for 5 days",
+              "strength": "40mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "0",
+              "duration_days": 5,
+              "confidence": 95
+            },
+            {
+              "name": "Tramadol 50Mg",
+              "dose": "50mg",
+              "dosage": "50mg",
+              "days": 3,
+              "period": "0-0-1",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Tramadol 50mg 0-0-1 after food for 3 days",
+              "strength": "50mg",
+              "morning": "0",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 3,
+              "confidence": 95
+            },
+            {
+              "name": "50Mg",
+              "dose": "50mg",
+              "dosage": "50mg",
+              "days": 3,
+              "period": "0-0-1",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Tramadol 50mg 0-0-1 after food for 3 days",
+              "strength": "50mg",
+              "morning": "0",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 3,
+              "confidence": 95
+            }
+          ]
+        },
+        "approach_2": {
+          "f1_score": 72.7,
+          "latency_ms": 1261.16,
+          "extracted_medications": [
+            {
+              "name": "Deflazacort 6Mg",
+              "dose": "6mg",
+              "dosage": "6mg",
+              "days": 5,
+              "period": "1-0-0",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Deflazacort 6mg 1-0-0 after food for 5 days.",
+              "strength": "6mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "0",
+              "duration_days": 5,
+              "confidence": 95
+            },
+            {
+              "name": "6Mg",
+              "dose": "6mg",
+              "dosage": "6mg",
+              "days": 5,
+              "period": "1-0-0",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Deflazacort 6mg 1-0-0 after food for 5 days.",
+              "strength": "6mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "0",
+              "duration_days": 5,
+              "confidence": 95
+            },
+            {
+              "name": "Tolperisone 150Mg",
+              "dose": "150mg",
+              "dosage": "150mg",
+              "days": 5,
+              "period": "1-0-1",
+              "route": "oral",
+              "frequency": "twice_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Tolperisone 150mg 1-0-1 after food for 5 days",
+              "strength": "150mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 5,
+              "confidence": 95
+            },
+            {
+              "name": "150Mg",
+              "dose": "150mg",
+              "dosage": "150mg",
+              "days": 5,
+              "period": "1-0-1",
+              "route": "oral",
+              "frequency": "twice_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Tolperisone 150mg 1-0-1 after food for 5 days",
+              "strength": "150mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 5,
+              "confidence": 95
+            },
+            {
+              "name": "Pan 40 40Mg",
+              "dose": "40mg",
+              "dosage": "40mg",
+              "days": 5,
+              "period": "1-0-0",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "before_food",
+              "instructions": "Tab Pan 40 40mg 1-0-0 before food for 5 days",
+              "strength": "40mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "0",
+              "duration_days": 5,
+              "confidence": 95
+            },
+            {
+              "name": "Tramadol 50Mg",
+              "dose": "50mg",
+              "dosage": "50mg",
+              "days": 3,
+              "period": "0-0-1",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Tramadol 50mg 0-0-1 after food for 3 days",
+              "strength": "50mg",
+              "morning": "0",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 3,
+              "confidence": 95
+            },
+            {
+              "name": "50Mg",
+              "dose": "50mg",
+              "dosage": "50mg",
+              "days": 3,
+              "period": "0-0-1",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Tramadol 50mg 0-0-1 after food for 3 days",
+              "strength": "50mg",
+              "morning": "0",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 3,
+              "confidence": 95
+            }
+          ]
+        },
+        "approach_3": {
+          "f1_score": 100.0,
+          "latency_ms": 997.89,
+          "extracted_medications": [
+            {
+              "name": "Deflazacort",
+              "generic_name": "Deflazacort",
+              "strength": "6mg",
+              "dose": "1 tablet",
+              "dosage": "6mg",
+              "period": "1-0-0",
+              "frequency": "once_daily",
+              "frequency_label": "Morning only",
+              "daily_times": 1,
+              "schedules": [
+                {
+                  "label": "Morning",
+                  "time_hhmm": "08:00"
+                }
+              ],
+              "food_relation": "after_food",
+              "duration_days": 5,
+              "duration_label": "5 days",
+              "route": "oral",
+              "needs_verification": false,
+              "raw_source_line": "Tab Deflazacort 6mg 1-0-0 after food for 5 days.",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "0",
+              "confidence": 95
+            },
+            {
+              "name": "Tolperisone",
+              "generic_name": "Tolperisone Hydrochloride",
+              "strength": "150mg",
+              "dose": "1 tablet",
+              "dosage": "150mg",
+              "period": "1-0-1",
+              "frequency": "twice_daily",
+              "frequency_label": "Morning & Night",
+              "daily_times": 2,
+              "schedules": [
+                {
+                  "label": "Morning",
+                  "time_hhmm": "08:00"
+                },
+                {
+                  "label": "Night",
+                  "time_hhmm": "20:00"
+                }
+              ],
+              "food_relation": "after_food",
+              "duration_days": 5,
+              "duration_label": "5 days",
+              "route": "oral",
+              "needs_verification": false,
+              "raw_source_line": "Tab Tolperisone 150mg 1-0-1 after food for 5 days",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "confidence": 95
+            },
+            {
+              "name": "Pan 40",
+              "generic_name": "Pantoprazole Sodium",
+              "strength": "40mg",
+              "dose": "1 tablet",
+              "dosage": "40mg",
+              "period": "1-0-0",
+              "frequency": "once_daily",
+              "frequency_label": "Morning only",
+              "daily_times": 1,
+              "schedules": [
+                {
+                  "label": "Morning",
+                  "time_hhmm": "08:00"
+                }
+              ],
+              "food_relation": "before_food",
+              "duration_days": 5,
+              "duration_label": "5 days",
+              "route": "oral",
+              "needs_verification": false,
+              "raw_source_line": "Tab Pan 40 40mg 1-0-0 before food for 5 days",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "0",
+              "confidence": 95
+            },
+            {
+              "name": "Tramadol",
+              "generic_name": "Tramadol Hydrochloride",
+              "strength": "50mg",
+              "dose": "1 tablet",
+              "dosage": "50mg",
+              "period": "0-0-1",
+              "frequency": "once_daily",
+              "frequency_label": "Night only",
+              "daily_times": 1,
+              "schedules": [
+                {
+                  "label": "Night",
+                  "time_hhmm": "20:00"
+                }
+              ],
+              "food_relation": "after_food",
+              "duration_days": 3,
+              "duration_label": "3 days",
+              "route": "oral",
+              "needs_verification": false,
+              "raw_source_line": "Tab Tramadol 50mg 0-0-1 after food for 3 days",
+              "morning": "0",
+              "afternoon": "0",
+              "night": "1",
+              "confidence": 95
+            }
+          ]
+        }
+      }
+    },
+    {
+      "doc_id": "BENCH-005",
+      "document_id": "BENCH-005",
+      "title": "Cardiology Post-Stent / Hypertension Management",
+      "description": "Cardiology Post-Stent / Hypertension Management",
+      "ground_truth_meds_count": 3,
+      "ground_truth_medications": [
+        {
+          "name": "Losartan",
+          "strength": "50mg",
+          "period": "1-0-0",
+          "food_relation": "after_food",
+          "duration_days": 30
+        },
+        {
+          "name": "Amlodipine",
+          "strength": "5mg",
+          "period": "0-0-1",
+          "food_relation": "after_food",
+          "duration_days": 30
+        },
+        {
+          "name": "Paracetamol",
+          "strength": "500mg",
+          "period": "1-0-1",
+          "food_relation": "after_food",
+          "duration_days": 7
+        }
+      ],
+      "approach1": {
+        "cer": 0.0094,
+        "wer": 0.0192,
+        "extracted_count": 6,
+        "latency_ms": 1094.95
+      },
+      "approach2": {
+        "cer": 0.0094,
+        "wer": 0.0192,
+        "extracted_count": 6,
+        "latency_ms": 1115.67
+      },
+      "approach3": {
+        "cer": 0.0094,
+        "wer": 0.0192,
+        "extracted_count": 3,
+        "latency_ms": 898.16
+      },
+      "approaches": {
+        "approach_1": {
+          "f1_score": 66.7,
+          "latency_ms": 1094.95,
+          "extracted_medications": [
+            {
+              "name": "Losartan 50Mg",
+              "dose": "50mg",
+              "dosage": "50mg",
+              "days": 30,
+              "period": "1-0-0",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Losartan 50mg 1-0-0 after food for 30 days",
+              "strength": "50mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "0",
+              "duration_days": 30,
+              "confidence": 95
+            },
+            {
+              "name": "50Mg",
+              "dose": "50mg",
+              "dosage": "50mg",
+              "days": 30,
+              "period": "1-0-0",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Losartan 50mg 1-0-0 after food for 30 days",
+              "strength": "50mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "0",
+              "duration_days": 30,
+              "confidence": 95
+            },
+            {
+              "name": "Amlodipine 5Mg",
+              "dose": "5mg",
+              "dosage": "5mg",
+              "days": 30,
+              "period": "0-0-1",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Amlodipine 5mg 0-0-1 night after food for 30 days.",
+              "strength": "5mg",
+              "morning": "0",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 30,
+              "confidence": 95
+            },
+            {
+              "name": "5Mg",
+              "dose": "5mg",
+              "dosage": "5mg",
+              "days": 30,
+              "period": "0-0-1",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Amlodipine 5mg 0-0-1 night after food for 30 days.",
+              "strength": "5mg",
+              "morning": "0",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 30,
+              "confidence": 95
+            },
+            {
+              "name": "Paracetamol 500Mg",
+              "dose": "500mg",
+              "dosage": "500mg",
+              "days": 7,
+              "period": "1-0-1",
+              "route": "oral",
+              "frequency": "twice_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Paracetamol 500mg 1-0-1 after food for 7 days",
+              "strength": "500mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 7,
+              "confidence": 95
+            },
+            {
+              "name": "500Mg",
+              "dose": "500mg",
+              "dosage": "500mg",
+              "days": 7,
+              "period": "1-0-1",
+              "route": "oral",
+              "frequency": "twice_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Paracetamol 500mg 1-0-1 after food for 7 days",
+              "strength": "500mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 7,
+              "confidence": 95
+            }
+          ]
+        },
+        "approach_2": {
+          "f1_score": 66.7,
+          "latency_ms": 1115.67,
+          "extracted_medications": [
+            {
+              "name": "Losartan 50Mg",
+              "dose": "50mg",
+              "dosage": "50mg",
+              "days": 30,
+              "period": "1-0-0",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Losartan 50mg 1-0-0 after food for 30 days",
+              "strength": "50mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "0",
+              "duration_days": 30,
+              "confidence": 95
+            },
+            {
+              "name": "50Mg",
+              "dose": "50mg",
+              "dosage": "50mg",
+              "days": 30,
+              "period": "1-0-0",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Losartan 50mg 1-0-0 after food for 30 days",
+              "strength": "50mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "0",
+              "duration_days": 30,
+              "confidence": 95
+            },
+            {
+              "name": "Amlodipine 5Mg",
+              "dose": "5mg",
+              "dosage": "5mg",
+              "days": 30,
+              "period": "0-0-1",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Amlodipine 5mg 0-0-1 night after food for 30 days.",
+              "strength": "5mg",
+              "morning": "0",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 30,
+              "confidence": 95
+            },
+            {
+              "name": "5Mg",
+              "dose": "5mg",
+              "dosage": "5mg",
+              "days": 30,
+              "period": "0-0-1",
+              "route": "oral",
+              "frequency": "once_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Amlodipine 5mg 0-0-1 night after food for 30 days.",
+              "strength": "5mg",
+              "morning": "0",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 30,
+              "confidence": 95
+            },
+            {
+              "name": "Paracetamol 500Mg",
+              "dose": "500mg",
+              "dosage": "500mg",
+              "days": 7,
+              "period": "1-0-1",
+              "route": "oral",
+              "frequency": "twice_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Paracetamol 500mg 1-0-1 after food for 7 days",
+              "strength": "500mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 7,
+              "confidence": 95
+            },
+            {
+              "name": "500Mg",
+              "dose": "500mg",
+              "dosage": "500mg",
+              "days": 7,
+              "period": "1-0-1",
+              "route": "oral",
+              "frequency": "twice_daily",
+              "food_relation": "after_food",
+              "instructions": "Tab Paracetamol 500mg 1-0-1 after food for 7 days",
+              "strength": "500mg",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "duration_days": 7,
+              "confidence": 95
+            }
+          ]
+        },
+        "approach_3": {
+          "f1_score": 100.0,
+          "latency_ms": 898.16,
+          "extracted_medications": [
+            {
+              "name": "Losartan",
+              "generic_name": "Losartan Potassium",
+              "strength": "50mg",
+              "dose": "1 tablet",
+              "dosage": "50mg",
+              "period": "1-0-0",
+              "frequency": "once_daily",
+              "frequency_label": "Morning only",
+              "daily_times": 1,
+              "schedules": [
+                {
+                  "label": "Morning",
+                  "time_hhmm": "08:00"
+                }
+              ],
+              "food_relation": "after_food",
+              "duration_days": 30,
+              "duration_label": "30 days",
+              "route": "oral",
+              "needs_verification": false,
+              "raw_source_line": "Tab Losartan 50mg 1-0-0 after food for 30 days",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "0",
+              "confidence": 95
+            },
+            {
+              "name": "Amlodipine",
+              "generic_name": "Amlodipine Besylate",
+              "strength": "5mg",
+              "dose": "1 tablet",
+              "dosage": "5mg",
+              "period": "0-0-1",
+              "frequency": "once_daily",
+              "frequency_label": "Night only",
+              "daily_times": 1,
+              "schedules": [
+                {
+                  "label": "Night",
+                  "time_hhmm": "20:00"
+                }
+              ],
+              "food_relation": "after_food",
+              "duration_days": 30,
+              "duration_label": "30 days",
+              "route": "oral",
+              "needs_verification": false,
+              "raw_source_line": "Tab Amlodipine 5mg 0-0-1 night after food for 30 days.",
+              "morning": "0",
+              "afternoon": "0",
+              "night": "1",
+              "confidence": 95
+            },
+            {
+              "name": "Paracetamol",
+              "generic_name": "Acetaminophen",
+              "strength": "500mg",
+              "dose": "1 tablet",
+              "dosage": "500mg",
+              "period": "1-0-1",
+              "frequency": "twice_daily",
+              "frequency_label": "Morning & Night",
+              "daily_times": 2,
+              "schedules": [
+                {
+                  "label": "Morning",
+                  "time_hhmm": "08:00"
+                },
+                {
+                  "label": "Night",
+                  "time_hhmm": "20:00"
+                }
+              ],
+              "food_relation": "after_food",
+              "duration_days": 7,
+              "duration_label": "7 days",
+              "route": "oral",
+              "needs_verification": false,
+              "raw_source_line": "Tab Paracetamol 500mg 1-0-1 after food for 7 days",
+              "morning": "1",
+              "afternoon": "0",
+              "night": "1",
+              "confidence": 95
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

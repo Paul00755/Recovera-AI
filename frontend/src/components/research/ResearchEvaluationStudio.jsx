@@ -69,7 +69,7 @@ export function ResearchEvaluationStudio({ session, navigate }) {
 
   const handleRetrain = async () => {
     const confirmed = window.confirm(
-      'Trigger full model training pipeline?\n\nThis will re-evaluate 500 patient cohort records with patient-isolated train/val/test splits across Logistic Regression, Random Forest, XGBoost, and Longitudinal Regressor, and persist new production artifacts.'
+      'Trigger full model training pipeline?\n\nThis will re-evaluate 500 synthetic clinically-calibrated cohort records with patient-isolated train/val/test splits across Logistic Regression, Random Forest, XGBoost, Random Forest Regressor, and Paddle LSTM, and persist new production artifacts.'
     );
     if (!confirmed) return;
 

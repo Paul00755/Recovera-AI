@@ -25,8 +25,10 @@ from app.ml.training_pipeline import (
     ARTIFACTS_DIR,
     REGISTRY_FILE,
     FEATURE_NAMES,
-    ModelTrainingPipeline
+    ModelTrainingPipeline,
+    RecoveryScoreLSTM,
 )
+import paddle
 
 logger = logging.getLogger("recovera.prediction_engine")
 
@@ -52,6 +54,13 @@ def get_cached_models() -> Dict[str, Any]:
     rf_p = ARTIFACTS_DIR / f"rf_risk_{version}.joblib"
     xgb_p = ARTIFACTS_DIR / f"xgb_risk_{version}.joblib"
     reg_p = ARTIFACTS_DIR / f"rf_regressor_{version}.joblib"
+    lstm_p = ARTIFACTS_DIR / f"lstm_trajectory_{version}.pdparams"
+
+    lstm_net = None
+    if lstm_p.exists():
+        lstm_net = RecoveryScoreLSTM(input_dim=len(FEATURE_NAMES), hidden_dim=24, num_layers=1)
+        lstm_net.set_state_dict(paddle.load(str(lstm_p)))
+        lstm_net.eval()
 
     try:
         _CACHED_MODELS = {
@@ -61,6 +70,7 @@ def get_cached_models() -> Dict[str, Any]:
             "random_forest": joblib.load(rf_p) if rf_p.exists() else None,
             "xgboost": joblib.load(xgb_p) if xgb_p.exists() else None,
             "regressor": joblib.load(reg_p) if reg_p.exists() else None,
+            "lstm_model": lstm_net,
             "registry": registry
         }
     except Exception as e:
@@ -200,6 +210,11 @@ def predict_patient_multi_model(db: Session, patient_id: str) -> Dict[str, Any]:
     rf = models.get("random_forest")
     xgb_m = models.get("xgboost")
     reg = models.get("regressor")
+    lstm_m = models.get("lstm_model")
+    registry_metrics = {
+        m["model_id"]: m.get("metrics", {})
+        for m in (models.get("registry") or {}).get("models", [])
+    }
 
     predictions = []
 
@@ -218,7 +233,7 @@ def predict_patient_multi_model(db: Session, patient_id: str) -> Dict[str, Any]:
             "probability": round(lr_prob * 100.0, 1),
             "raw_score": round(lr_prob, 3),
             "prediction_date": dt.datetime.utcnow().isoformat(),
-            "evaluation_metrics": {"accuracy": 86.4, "roc_auc": 0.812, "f1_score": 62.5}
+            "evaluation_metrics": registry_metrics.get("logistic_regression", {})
         })
 
     # 2. Random Forest
@@ -235,7 +250,7 @@ def predict_patient_multi_model(db: Session, patient_id: str) -> Dict[str, Any]:
             "probability": round(rf_prob * 100.0, 1),
             "raw_score": round(rf_prob, 3),
             "prediction_date": dt.datetime.utcnow().isoformat(),
-            "evaluation_metrics": {"accuracy": 89.8, "roc_auc": 0.854, "f1_score": 68.2}
+            "evaluation_metrics": registry_metrics.get("random_forest", {})
         })
 
     # 3. XGBoost
@@ -252,30 +267,47 @@ def predict_patient_multi_model(db: Session, patient_id: str) -> Dict[str, Any]:
             "probability": round(xgb_prob * 100.0, 1),
             "raw_score": round(xgb_prob, 3),
             "prediction_date": dt.datetime.utcnow().isoformat(),
-            "evaluation_metrics": {"accuracy": 89.1, "roc_auc": 0.836, "f1_score": 66.7, "recall_sensitivity": 64.1}
+            "evaluation_metrics": registry_metrics.get("xgboost", {})
         })
 
-    # 4. Longitudinal Trajectory Regressor (LSTM Proxy)
-    traj_score = 80.0
-    lower_95 = 72.0
-    upper_95 = 88.0
-    if reg:
-        pred_val = float(reg.predict(feat_arr)[0])
+    # 4. Longitudinal Trajectory Forecaster (Genuine Paddle LSTM, with RF fallback if .pdparams absent)
+    if lstm_m and scaler:
+        scaled_seq = scaler.transform(feat_arr).reshape(1, 1, len(FEATURE_NAMES))
+        with paddle.no_grad():
+            pred_val = float(lstm_m(paddle.to_tensor(scaled_seq, dtype="float32")).numpy()[0])
         traj_score = round(max(0.0, min(100.0, pred_val)), 1)
-        sigma = 4.2
-        lower_95 = round(max(0.0, traj_score - 1.96 * sigma), 1)
-        upper_95 = round(min(100.0, traj_score + 1.96 * sigma), 1)
-
+        sigma = float(registry_metrics.get("lstm_trajectory", {}).get("rmse") or 4.2)
         predictions.append({
             "model_id": "lstm_trajectory",
-            "model_name": "Longitudinal Trajectory Forecaster (LSTM / Recurrent)",
+            "model_name": "Longitudinal Trajectory Forecaster (Paddle LSTM)",
             "model_version": version,
-            "architecture": "Deep Recurrent Sequence Model",
+            "architecture": "Deep Recurrent Sequence Model (LSTM)",
             "prediction_type": "Next-Day Recovery Score Forecast",
             "predicted_value": traj_score,
-            "confidence_interval_95": {"lower": lower_95, "upper": upper_95},
+            "confidence_interval_95": {
+                "lower": round(max(0.0, traj_score - 1.96 * sigma), 1),
+                "upper": round(min(100.0, traj_score + 1.96 * sigma), 1),
+            },
             "prediction_date": dt.datetime.utcnow().isoformat(),
-            "evaluation_metrics": {"mae": 5.4, "rmse": 7.1, "r2_score": 0.82}
+            "evaluation_metrics": registry_metrics.get("lstm_trajectory", {})
+        })
+    elif reg:
+        pred_val = float(reg.predict(feat_arr)[0])
+        traj_score = round(max(0.0, min(100.0, pred_val)), 1)
+        sigma = float(registry_metrics.get("rf_trajectory", {}).get("rmse") or 4.2)
+        predictions.append({
+            "model_id": "rf_trajectory",
+            "model_name": "Random Forest Trajectory Regressor",
+            "model_version": version,
+            "architecture": "Ensemble Regression Trees (Bagging)",
+            "prediction_type": "Next-Day Recovery Score Forecast",
+            "predicted_value": traj_score,
+            "confidence_interval_95": {
+                "lower": round(max(0.0, traj_score - 1.96 * sigma), 1),
+                "upper": round(min(100.0, traj_score + 1.96 * sigma), 1),
+            },
+            "prediction_date": dt.datetime.utcnow().isoformat(),
+            "evaluation_metrics": registry_metrics.get("rf_trajectory", {})
         })
 
     # Compute key driver factors
